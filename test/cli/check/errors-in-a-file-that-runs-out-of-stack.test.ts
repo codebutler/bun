@@ -95,6 +95,21 @@ test.skipIf(!isRead)("a ring of 9,000 generic functions in little address space 
   });
 });
 
+// A task that runs out of stack is discarded, and what it knew about the calls in the loops goes with it: the next
+// task resolves them itself, and checks the callbacks.
+test.skipIf(!isRead)("a ring of 400 functions with a callback in a loop in little address space", async () => {
+  const size = 400;
+  const link = (i: number) =>
+    `export function f${i}() { let d = null; for (const x of [1, 2]) { d; const t = gen(d); d = [t]; d = gen(cb2(d, y => f${(i + 1) % size}())); } return d; }\n`;
+  const declarations = "declare function gen<T>(x: T): T;\ndeclare function cb2<T, U>(x: T, f: (x: T) => U): U;\n";
+  const text = declarations + Array.from({ length: size }, (_, i) => link(i)).join("");
+  const { counts, exitCode } = await check({ "main.ts": text }, hasHardenedMalloc ? 2_250_000 : 2_000_000);
+  expect({ counts, exitCode }).toEqual({
+    counts: { "main.ts": { TS7022: size, TS7023: size, TS7024: size } },
+    exitCode: 1,
+  });
+});
+
 test.skipIf(!isRead)("a ring that doesn't fit takes no stack from the next file's", async () => {
   const size = 12_000;
   const { counts, told, exitCode } = await check({

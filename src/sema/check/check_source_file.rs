@@ -320,7 +320,7 @@ impl<'s> Checker<'_, 's> {
             && (self.p.call_diagnostics.get_ref(&self.task, &(file, call)))
                 .is_some_and(|reported| !reported.iter().any(|it| is_of_arity(it.code)))
             && self.is_context_sensitive(file, e)
-            && self.context_checked_under_taint(file, func).is_none()
+            && self.kept_context_check(file, func).is_none()
             && (self.p.context_checked.get(&self.task, &(file, func))).is_none()
     }
 
@@ -2222,10 +2222,19 @@ impl<'s> Checker<'_, 's> {
                 if (self.p.call_diagnostics)
                     .get_ref(&self.task, &(file, e))
                     .is_some()
-                    || self.is_checking_in_flow_loop
-                        && (self.checked_in_flow_loop).contains_key(&Query::ExprInFlowLoop(file, e))
                 {
                     self.check_node_deferred(file, e);
+                } else if self.is_call_failed_unstored(file, e) {
+                    // The check of another file's call resolves it there: see `unstored_resolution_in_flow_loop_at`.
+                    if self.task.file == Some(file) {
+                        self.check_node_deferred(file, e);
+                    }
+                    // `resolveCall` has checked these with the types that the walk has here.
+                    for x in hir.ids(hir[c].args) {
+                        if !self.is_context_sensitive(file, x) {
+                            self.check_operand_of_call(file, x, is_resolved_before);
+                        }
+                    }
                 } else if ty == TypeId::SILENT_NEVER && self.is_silent_never_signature(file, e)
                     || self.is_super_call_without_candidates(file, e, callee)
                 {

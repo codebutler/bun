@@ -760,7 +760,12 @@ impl<'p, 's> Checker<'p, 's> {
                         self.cache_provisionally(Query::Expr(file, e), u64::from(ty.0), open);
                     }
                 }
-                (ty, left.ok().filter(|_| is_final), may_be_nested)
+                // `checkExpressionCached` hides the loop from a resolution before it assigns `links.resolvedType`.
+                let is_around_unstored_resolution = !IS_PLAIN
+                    && self.unstored_resolution_in_flow_loop_at > before.0
+                    && self.is_in_flow_loop();
+                let is_stored = is_final && !is_around_unstored_resolution;
+                (ty, left.ok().filter(|_| is_stored), may_be_nested)
             }
         };
         if let Some(stored) = stored
@@ -5137,6 +5142,7 @@ impl<'p, 's> Checker<'p, 's> {
         if self.is_context_checked(file, e, func) {
             return;
         }
+        let interruptions = self.interruptions();
         let contextual_signature = self.contextual_signature(file, func);
         // Computing the contextual type can re-enter this function during overload resolution of
         // the enclosing call.
@@ -5272,6 +5278,7 @@ impl<'p, 's> Checker<'p, 's> {
         let lacks_first_look = self.expected == Requested::Types
             && self.task.file == Some(file)
             && !self.context_checked_here.contains(&(file, func));
+        let mut first_look_return = None;
         if contextual_signature.is_some()
             && f.ret.is_none()
             && (lacks_first_look
@@ -5286,8 +5293,10 @@ impl<'p, 's> Checker<'p, 's> {
             // nothing resolves it from outside the loop, where walking back to the call that `e` is
             // an argument of would close a cycle. This doesn't apply if the parameters will be
             // assigned again.
-            let is_stored_in_flow_loop = (is_check_final || !is_context_sensitive)
-                && !(check_mode - CheckMode::SKIP_GENERIC_FUNCTIONS).is_empty();
+            let is_checked_under_mode =
+                !(check_mode - CheckMode::SKIP_GENERIC_FUNCTIONS).is_empty();
+            let is_stored_in_flow_loop =
+                (is_check_final || !is_context_sensitive) && is_checked_under_mode;
             let q = Query::ReturnAtFirstLook(file, func);
             if self.is_innermost_tainted() {
                 self.log_widening_errors();
@@ -5313,6 +5322,19 @@ impl<'p, 's> Checker<'p, 's> {
                         } else {
                             let returned = Query::Return(file, func);
                             self.cache_provisionally(returned, u64::from(ty.0), open);
+                            if let Some(first_look) = left_frame {
+                                // Only the next computation reports again what the first look reported.
+                                let is_reported_again = first_look.has_reported;
+                                // Without a check mode, `checkExpressionCached` computes the type apart from the loop.
+                                let is_computed_apart_from_loop = !is_checked_under_mode
+                                    && self.lowest_taint_since(first_look.serial)
+                                        <= self.frames.len();
+                                let is_kept = !is_reported_again && !is_computed_apart_from_loop;
+                                // `if signature.resolvedReturnType == nil`: a request inside the first look came first.
+                                let assigned =
+                                    self.context_checking.checks[checking].returned_within;
+                                first_look_return = is_kept.then_some(assigned.unwrap_or(ty));
+                            }
                             None
                         }
                     } else {
@@ -5346,21 +5368,87 @@ impl<'p, 's> Checker<'p, 's> {
                 .is_some_and(|at| at < self.frames.len())
             && !is_context_sensitive;
         if is_check_final && !is_interrupted {
-            (self.p.context_checked).insert(&self.task, (file, func), assigned, Stored::new());
-            self.context_checked_here.insert((file, func));
-            if let Some(this) = assigned_this {
-                let name = (file, self.hir(file)[f.this_param].pat);
-                (self.p.pat_types).insert(&self.task, name, (this, false), Stored::new());
-            }
+            self.publish_context_check((file, func), assigned, assigned_this, None);
         } else if let Some(at) = self.fully_marked.outermost_tainted(&self.frames) {
             let barrier = self
                 .innermost_barrier()
                 .filter(|&at| is_interrupted && at < self.frames.len());
             let at = barrier.map_or(at, |barrier| barrier.max(at));
-            let serial = self.frames[at].serial;
-            let under = (at, serial, (file, func), assigned, assigned_this);
-            self.context_checked_under.push(under);
+            let under = FrameId {
+                at,
+                serial: self.frames[at].serial,
+            };
+            // Not if it was cut short, or where `anySignature` was read: the call around it assigns other types then.
+            let is_final =
+                self.interruptions() == interruptions && self.any_signature_read_at < under.serial;
+            self.publish_context_checks_of_popped_frames();
+            self.context_checked_under.push(KeptContextCheck {
+                under,
+                function: (file, func),
+                assigned,
+                assigned_this,
+                after_pop: match is_final {
+                    true => AfterPop::Published(first_look_return),
+                    false => AfterPop::CheckedAgain,
+                },
+            });
         }
+    }
+
+    /// `links.flags |= NodeCheckFlagsContextChecked` with what the check assigned, for every later request.
+    #[inline(always)]
+    fn publish_context_check(
+        &mut self,
+        (file, func): (FileId, FnId),
+        assigned: AssignedSignature,
+        assigned_this: Option<TypeId>,
+        first_look_return: Option<TypeId>,
+    ) {
+        (self.p.context_checked).insert(&self.task, (file, func), assigned, Stored::new());
+        self.context_checked_here.insert((file, func));
+        if let Some(this) = assigned_this {
+            let hir = self.hir(file);
+            let name = (file, hir[hir[func].this_param].pat);
+            (self.p.pat_types).insert(&self.task, name, (this, false), Stored::new());
+        }
+        // `if signature.resolvedReturnType == nil`: the first value wins.
+        if let Some(ty) = first_look_return {
+            (self.p.fn_return_types).insert(&self.task, (file, func), (ty, false), Stored::new());
+            self.note_result(Query::Return(file, func));
+        }
+    }
+
+    /// Removes the entries of `context_checked_under` whose frame is gone, and publishes those that are final.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn publish_context_checks_of_popped_frames(&mut self) {
+        let frames = &self.frames;
+        let is_on_stack = |FrameId { at, serial }: FrameId| {
+            frames.get(at).is_some_and(|frame| frame.serial == serial)
+        };
+        if self.context_checked_under.highest.is_some_and(is_on_stack) {
+            return;
+        }
+        let popped = (self.context_checked_under).remove_unless(|kept| is_on_stack(kept.under));
+        for kept in popped {
+            if kept.after_pop != AfterPop::CheckedAgain {
+                self.publish_kept_context_check(kept);
+            }
+        }
+    }
+
+    /// `publish_context_check` for an entry that has left `context_checked_under`.
+    pub(super) fn publish_kept_context_check(&mut self, kept: KeptContextCheck) {
+        let first_look_return = match kept.after_pop {
+            AfterPop::Published(first_look_return) => first_look_return,
+            AfterPop::CheckedAgain => None,
+        };
+        self.publish_context_check(
+            kept.function,
+            kept.assigned,
+            kept.assigned_this,
+            first_look_return,
+        );
     }
 
     /// `assignBindingElementTypes`
@@ -5393,19 +5481,23 @@ impl<'p, 's> Checker<'p, 's> {
     }
 
     /// Returns `func`'s entry in `context_checked_under`.
-    pub(super) fn context_checked_under_taint(
+    #[inline(always)]
+    pub(super) fn kept_context_check(
         &mut self,
         file: FileId,
         func: FnId,
-    ) -> Option<AssignedSignature> {
+    ) -> Option<KeptContextCheck> {
         if self.context_checked_under.is_empty() {
             return None;
         }
-        let frames = &self.frames;
-        self.context_checked_under
-            .retain(|&(at, serial, ..)| frames.get(at).is_some_and(|frame| frame.serial == serial));
-        let mut under = self.context_checked_under.iter();
-        under.find(|c| c.2 == (file, func)).map(|c| c.3)
+        self.find_kept_context_check(file, func)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn find_kept_context_check(&mut self, file: FileId, func: FnId) -> Option<KeptContextCheck> {
+        self.publish_context_checks_of_popped_frames();
+        self.context_checked_under.find((file, func))
     }
 
     /// `links.resolvedType` of `func`'s `this` parameter, which has no annotation.
@@ -5413,9 +5505,8 @@ impl<'p, 's> Checker<'p, 's> {
         if let Some(in_progress) = self.context_checking.get(file, func) {
             return in_progress.assigned_this;
         }
-        if self.context_checked_under_taint(file, func).is_some() {
-            let mut under = self.context_checked_under.iter();
-            return under.find(|c| c.2 == (file, func)).and_then(|c| c.4);
+        if let Some(kept) = self.kept_context_check(file, func) {
+            return kept.assigned_this;
         }
         let name = (file, self.hir(file)[self.hir(file)[func].this_param].pat);
         Some(self.p.pat_types.get(&self.task, &name)?.0)
@@ -5428,7 +5519,7 @@ impl<'p, 's> Checker<'p, 's> {
     fn is_context_checked(&mut self, file: FileId, e: ExprId, func: FnId) -> bool {
         // `context_checked_here` is a subset of `Program::context_checked`.
         self.context_checking.contains(file, func)
-            || self.context_checked_under_taint(file, func).is_some()
+            || self.kept_context_check(file, func).is_some()
             || (self.p.context_checked.get(&self.task, &(file, func))).is_some()
                 && (self.inference_contexts.is_empty()
                     || self.context_checked_here.contains(&(file, func))
@@ -5449,7 +5540,7 @@ impl<'p, 's> Checker<'p, 's> {
         match self.context_checking.get(file, func) {
             Some(checking) => index >= checking.assigned_parameter_count,
             None => {
-                self.context_checked_under_taint(file, func).is_none()
+                self.kept_context_check(file, func).is_none()
                     && (self.p.context_checked.get(&self.task, &(file, func))).is_none()
             }
         }
@@ -5482,8 +5573,8 @@ impl<'p, 's> Checker<'p, 's> {
     fn assigned_signature(&mut self, file: FileId, func: FnId) -> Option<AssignedSignature> {
         match self.context_checking.get(file, func) {
             Some(in_progress) => Some(in_progress.assigned),
-            None => match self.context_checked_under_taint(file, func) {
-                Some(assigned) => Some(assigned),
+            None => match self.kept_context_check(file, func) {
+                Some(kept) => Some(kept.assigned),
                 None => self.p.context_checked.get(&self.task, &(file, func)),
             },
         }
