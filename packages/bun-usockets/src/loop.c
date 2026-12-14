@@ -654,6 +654,20 @@ static const struct timespec *us_internal_clamp_timeout(struct us_loop_t *loop, 
 extern void Bun__JSC_onBeforeWait(void * _Nonnull jsc_vm, int * _Nonnull released_heap_access);
 extern void Bun__JSC_acquireHeapAccessAfterWait(void * _Nonnull jsc_vm);
 
+#ifndef LIBUS_USE_IOCP
+/* The embedder's wait for this thread (us_loop_set_idle_wait), or NULL. */
+static _Thread_local us_loop_idle_wait_t idle_wait;
+static _Thread_local us_loop_idle_wake_t idle_wake;
+static _Thread_local void *idle_wait_ctx;
+
+__attribute__((visibility("default"))) __attribute__((used))
+void us_loop_set_idle_wait(us_loop_idle_wait_t wait, us_loop_idle_wake_t wake, void *ctx) {
+    idle_wait = wait;
+    idle_wake = wait ? wake : NULL;
+    idle_wait_ctx = ctx;
+}
+#endif
+
 void us_loop_run_bun_tick(struct us_loop_t *loop, const struct timespec* timeout, uint64_t now_ns) {
     if (!us_internal_loop_has_polls(loop))
         return;
@@ -695,7 +709,13 @@ void us_loop_run_bun_tick(struct us_loop_t *loop, const struct timespec* timeout
      * Only on a tick that really parks: there is no time to sweep in a poll that returns at once.
      * With no scavenger to hand off to, fall back to sweeping inline, rate-limited, because doing
      * it between ticks is what we are avoiding. */
-    const int handed_off = will_idle_inside_event_loop && mi_on_thread_idle_start();
+    /* An embedder's wait (us_loop_set_idle_wait) may allocate, so it gets no handoff. */
+#ifndef LIBUS_USE_IOCP
+    const us_loop_idle_wait_t embedder_wait = will_idle_inside_event_loop ? idle_wait : NULL;
+#else
+    const void *embedder_wait = NULL;
+#endif
+    const int handed_off = will_idle_inside_event_loop && !embedder_wait && mi_on_thread_idle_start();
     if (!handed_off && will_idle_inside_event_loop) {
         static const uint64_t idle_sweep_interval_ns = 100 * 1000000ULL;
         static _Thread_local uint64_t last_idle_sweep_ns = 0;
@@ -706,6 +726,16 @@ void us_loop_run_bun_tick(struct us_loop_t *loop, const struct timespec* timeout
         }
     }
 
+    int embedder_woke = 0;
+#ifndef LIBUS_USE_IOCP
+    if (embedder_wait) {
+        /* It returns when our descriptor is readable, at the deadline, or for its own reasons;
+         * collect whatever is ready without blocking. */
+        static const struct timespec zero = {0, 0};
+        embedder_woke = embedder_wait(idle_wait_ctx, loop->fd, timeout) != 0;
+        us_internal_loop_wait(loop, &zero, now_ns, 0);
+    } else
+#endif
     us_internal_loop_wait(loop, timeout, now_ns, will_idle_inside_event_loop);
 
     /* Before anything can allocate again. */
@@ -714,6 +744,13 @@ void us_loop_run_bun_tick(struct us_loop_t *loop, const struct timespec* timeout
     /* Before anything touches the JS heap again (this may run a finished collection's epilogue, i.e. destructors). */
     if (released_heap_access)
         Bun__JSC_acquireHeapAccessAfterWait(loop->data.jsc_vm);
+#ifndef LIBUS_USE_IOCP
+    /* The hook as it is now: the wait may have removed it. */
+    if (embedder_woke && idle_wake)
+        idle_wake(idle_wait_ctx);
+#else
+    (void) embedder_woke;
+#endif
 
     us_internal_loop_dispatch(loop);
     us_internal_sweep_if_due(loop);
