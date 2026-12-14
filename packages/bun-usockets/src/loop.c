@@ -655,16 +655,26 @@ extern void Bun__JSC_onBeforeWait(void * _Nonnull jsc_vm, int * _Nonnull release
 extern void Bun__JSC_acquireHeapAccessAfterWait(void * _Nonnull jsc_vm);
 
 #ifndef LIBUS_USE_IOCP
-/* The embedder's wait for this thread (us_loop_set_idle_wait), or NULL. */
-static _Thread_local us_loop_idle_wait_t idle_wait;
-static _Thread_local us_loop_idle_wake_t idle_wake;
+/* The thread's own loop: the one its JavaScript event loop runs on (libuwsockets.cpp). */
+extern struct us_loop_t *uws_try_get_loop(void);
+
+/* The embedder's wait (us_loop_set_idle_wait_v2) and the one loop of this thread it serves,
+ * or NULL. */
+static _Thread_local us_loop_idle_wait_v2_t idle_wait;
+static _Thread_local us_loop_idle_wake_v2_t idle_wake;
 static _Thread_local void *idle_wait_ctx;
+static _Thread_local struct us_loop_t *idle_wait_loop;
 
 __attribute__((visibility("default"))) __attribute__((used))
-void us_loop_set_idle_wait(us_loop_idle_wait_t wait, us_loop_idle_wake_t wake, void *ctx) {
+int us_loop_set_idle_wait_v2(us_loop_idle_wait_v2_t wait, us_loop_idle_wake_v2_t wake, void *ctx) {
+    struct us_loop_t *loop = wait ? uws_try_get_loop() : NULL;
+    if (wait && !loop)
+        return 0;
     idle_wait = wait;
     idle_wake = wait ? wake : NULL;
-    idle_wait_ctx = ctx;
+    idle_wait_ctx = wait ? ctx : NULL;
+    idle_wait_loop = loop;
+    return 1;
 }
 #endif
 
@@ -709,9 +719,11 @@ void us_loop_run_bun_tick(struct us_loop_t *loop, const struct timespec* timeout
      * Only on a tick that really parks: there is no time to sweep in a poll that returns at once.
      * With no scavenger to hand off to, fall back to sweeping inline, rate-limited, because doing
      * it between ticks is what we are avoiding. */
-    /* An embedder's wait (us_loop_set_idle_wait) may allocate, so it gets no handoff. */
+    /* An embedder's wait (us_loop_set_idle_wait_v2) may allocate, so it gets no handoff. It
+     * serves only the loop it was installed for. */
 #ifndef LIBUS_USE_IOCP
-    const us_loop_idle_wait_t embedder_wait = will_idle_inside_event_loop ? idle_wait : NULL;
+    const us_loop_idle_wait_v2_t embedder_wait =
+        will_idle_inside_event_loop && loop == idle_wait_loop ? idle_wait : NULL;
 #else
     const void *embedder_wait = NULL;
 #endif
@@ -732,7 +744,7 @@ void us_loop_run_bun_tick(struct us_loop_t *loop, const struct timespec* timeout
         /* It returns when our descriptor is readable, at the deadline, or for its own reasons;
          * collect whatever is ready without blocking. */
         static const struct timespec zero = {0, 0};
-        embedder_woke = embedder_wait(idle_wait_ctx, loop->fd, timeout) != 0;
+        embedder_woke = embedder_wait(idle_wait_ctx, loop, loop->fd, timeout) != 0;
         us_internal_loop_wait(loop, &zero, now_ns, 0);
     } else
 #endif
@@ -746,8 +758,8 @@ void us_loop_run_bun_tick(struct us_loop_t *loop, const struct timespec* timeout
         Bun__JSC_acquireHeapAccessAfterWait(loop->data.jsc_vm);
 #ifndef LIBUS_USE_IOCP
     /* The hook as it is now: the wait may have removed it. */
-    if (embedder_woke && idle_wake)
-        idle_wake(idle_wait_ctx);
+    if (embedder_woke && idle_wake && loop == idle_wait_loop)
+        idle_wake(idle_wait_ctx, loop);
 #else
     (void) embedder_woke;
 #endif
