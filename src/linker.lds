@@ -5,6 +5,7 @@ BUN_1.2 {
 	node_module_register;
 
 
+  us_loop_set_idle_wait;
   uv_accept;
   uv_async_init;
   uv_async_send;
