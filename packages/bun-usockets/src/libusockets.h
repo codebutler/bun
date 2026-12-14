@@ -590,27 +590,37 @@ void us_wakeup_loop(us_loop_r loop) nonnull_fn_decl;
 
 #ifndef _WIN32
 struct timespec;
+/* The version of the idle-wait hook below. Its name carries it: a change to the hook's
+ * signature or contract gets a new name, so an embedder built for one version finds no
+ * symbol, rather than the wrong one, in a runtime with another. */
+#define US_LOOP_IDLE_WAIT_VERSION 2
+
 /* An embedder's blocking wait, for a thread whose loop shares it with another event source
- * (a GUI toolkit's run loop, say). `fd` is the loop's own epoll or kqueue descriptor, readable
- * when the loop has events; `timeout` is NULL for no deadline. The wait returns when `fd` is
- * readable, the timeout expires or the embedder has its own reason to stop; the loop then
- * collects its events without blocking, so returning early is always safe.
+ * (a GUI toolkit's run loop, say). `loop` is the loop it was installed for and `fd` that
+ * loop's own epoll or kqueue descriptor, readable when the loop has events; `timeout` is NULL
+ * for no deadline. The wait returns when `fd` is readable, the timeout expires or the embedder
+ * has its own reason to stop; the loop then collects its events without blocking, so
+ * returning early is always safe.
  *
  * It runs with the JavaScript heap released, while the loop thread is idle: it must not call
  * into JavaScript or into the runtime, except functions that may be called from any thread
  * (us_wakeup_loop, a threadsafe callback). Allocator heap handoff is skipped while it waits,
  * so code it runs may allocate. It returns nonzero to have `wake` called. */
-typedef int (*us_loop_idle_wait_t)(void *ctx, int fd, const struct timespec *timeout);
+typedef int (*us_loop_idle_wait_v2_t)(void *ctx, struct us_loop_t *loop, int fd,
+                                      const struct timespec *timeout);
 
 /* Called after a wait that returned nonzero, on the loop thread, once the heap is held again
  * and before the loop dispatches its events: it may call into JavaScript, as an event
- * handler does. */
-typedef void (*us_loop_idle_wake_t)(void *ctx);
+ * handler does, and may remove the hook. */
+typedef void (*us_loop_idle_wake_v2_t)(void *ctx, struct us_loop_t *loop);
 
-/* Installs `wait` and `wake` (which may be NULL) as the calling thread's idle wait, or with a
- * NULL `wait` restores the default. Only a tick that would block calls it; a tick with work
- * ready polls without it. */
-void us_loop_set_idle_wait(us_loop_idle_wait_t wait, us_loop_idle_wake_t wake, void *ctx);
+/* Installs `wait` and `wake` (which may be NULL) as the idle wait of the calling thread's own
+ * loop, the one its JavaScript event loop runs on; a NULL `wait` restores the default. Other
+ * loops the thread ticks (the isolated loop of a synchronous child process) keep the default
+ * wait, as do other threads. Only a tick that would block calls it; a tick with work ready
+ * polls without it. Returns 1, or 0 when the thread has no loop. */
+int us_loop_set_idle_wait_v2(us_loop_idle_wait_v2_t wait, us_loop_idle_wake_v2_t wake,
+                             void *ctx);
 #endif
 
 /* Public interfaces for polls */
