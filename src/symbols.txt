@@ -366,7 +366,7 @@ _node_api_set_prototype
 _node_api_symbol_for
 _node_api_throw_syntax_error
 _node_module_register
-_us_loop_set_idle_wait
+_us_loop_set_idle_wait_v2
 _uv_accept
 _uv_async_init
 _uv_async_send
