@@ -35,17 +35,17 @@ mod unix {
     #[cfg(any(
         target_os = "linux",
         target_os = "android",
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "freebsd"
     ))]
     impl_zeroable!(libc::statfs);
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     impl_zeroable!(libc::kevent64_s, libc::rusage_info_v4);
     #[cfg(target_os = "freebsd")]
     impl_zeroable!(libc::_umtx_time, libc::kinfo_file);
 
     has_pointers!(libc::sigaction, libc::passwd, libc::tm, libc::addrinfo);
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     has_pointers!(libc::kevent);
 }
 

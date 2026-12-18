@@ -170,7 +170,7 @@ pub(crate) fn thread_id() -> u32 {
     // SAFETY: each only asks about the calling thread.
     unsafe {
         cfg_select! {
-            target_os = "macos" => libc::pthread_mach_thread_np(libc::pthread_self()),
+            target_vendor = "apple" => libc::pthread_mach_thread_np(libc::pthread_self()),
             target_os = "freebsd" => libc::pthread_getthreadid_np() as u32,
             all(target_os = "linux", not(miri)) => system_call(libc::SYS_gettid, [0; 4]) as u32,
             _ => libc::syscall(libc::SYS_gettid) as u32,
@@ -193,7 +193,7 @@ pub(crate) fn has_overcommit() -> bool {
     static ANSWER: AtomicU8 = AtomicU8::new(u8::MAX);
     if ANSWER.get() == u8::MAX {
         let answer = cfg_select! {
-            any(miri, target_os = "macos") => true,
+            any(miri, target_vendor = "apple") => true,
             target_os = "freebsd" => {{
                 let (mut value, mut size): (c_int, _) = (1, size_of::<c_int>());
                 let (name, out) = (c"vm.overcommit".as_ptr(), (&raw mut value).cast());
@@ -212,7 +212,7 @@ pub(crate) fn has_overcommit() -> bool {
 /// macOS takes a tag for the memory in place of the file.
 fn tag() -> c_int {
     match Opt::OsTag.get() {
-        _ if !cfg!(target_os = "macos") || cfg!(miri) => -1,
+        _ if !cfg!(target_vendor = "apple") || cfg!(miri) => -1,
         tag @ 100..=255 => (tag as c_int) << 24,
         _ => 254 << 24,
     }
@@ -564,7 +564,7 @@ pub(crate) unsafe fn discard(start: usize, size: usize) -> Purged {
                 at::<u8>(start).write_bytes(0, size);
                 true
             }
-            target_os = "macos" => {
+            target_vendor = "apple" => {
                 // The system can ignore the advice until the range is written again. ASAN may have poisoned it.
                 if !cfg!(bun_asan) {
                     AtomicUsize::from_ptr(at(start)).set(0);
@@ -625,19 +625,19 @@ pub(crate) fn were_other_threads_killed() -> bool {
     false
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 unsafe extern "C" {
     safe fn __ulock_wait(operation: u32, word: &AtomicU32, value: u64, microseconds: u32) -> c_int;
     safe fn __ulock_wake(operation: u32, word: &AtomicU32, value: u64) -> c_int;
 }
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const UL_COMPARE_AND_WAIT: u32 = 1;
 
 /// Sleeps if `word` is `expected`. May return early.
 pub(crate) fn wait(word: &AtomicU32, expected: u32, timeout_ms: Option<u32>) {
     let _errno = keep_errno();
     cfg_select! {
-        target_os = "macos" => {
+        target_vendor = "apple" => {
             __ulock_wait(
                 UL_COMPARE_AND_WAIT,
                 word,
@@ -697,9 +697,9 @@ pub(crate) fn times_slept() -> libc::c_long {
 /// Wakes one thread that waits on `word`.
 pub(crate) fn wake(word: &AtomicU32) {
     let _errno = keep_errno();
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     __ulock_wake(UL_COMPARE_AND_WAIT, word, 0);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     // SAFETY: the pointer outlives the call.
     unsafe {
         #[cfg(target_os = "freebsd")]
@@ -736,7 +736,7 @@ pub(crate) fn spawn_scavenger() -> bool {
         // SAFETY: the name is a C string.
         unsafe {
             cfg_select! {
-                target_os = "macos" => libc::pthread_setname_np(name),
+                target_vendor = "apple" => libc::pthread_setname_np(name),
                 target_os = "freebsd" => libc::pthread_set_name_np(libc::pthread_self(), name),
                 _ => libc::prctl(libc::PR_SET_NAME, name),
             }
@@ -771,7 +771,7 @@ pub(crate) fn random() -> u64 {
     // SAFETY: `out` has `size` writable bytes.
     unsafe {
         cfg_select! {
-            any(target_os = "macos", target_os = "freebsd") => libc::arc4random_buf(out, size),
+            any(target_vendor = "apple", target_os = "freebsd") => libc::arc4random_buf(out, size),
             all(target_os = "linux", not(miri)) => system_call(
                 libc::SYS_getrandom,
                 [
@@ -948,11 +948,11 @@ pub(crate) fn fill_process_info(info: &mut ProcessInfo) {
     info.user_ms = milliseconds(usage.ru_utime);
     info.system_ms = milliseconds(usage.ru_stime);
     info.page_faults = usage.ru_majflt as usize;
-    info.peak_rss = usage.ru_maxrss as usize * if cfg!(target_os = "macos") { 1 } else { 1024 };
+    info.peak_rss = usage.ru_maxrss as usize * if cfg!(target_vendor = "apple") { 1 } else { 1024 };
     info.rss = resident_size().unwrap_or(info.commit);
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn resident_size() -> Option<usize> {
     let mut task = MaybeUninit::<libc::proc_taskinfo>::zeroed();
     let size = size_of_val(&task) as c_int;
@@ -969,7 +969,7 @@ fn resident_size() -> Option<usize> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 fn resident_size() -> Option<usize> {
     let mut buffer = [0; 64];
     let text = core::str::from_utf8(File::open(c"/proc/self/statm")?.read(&mut buffer)).ok()?;

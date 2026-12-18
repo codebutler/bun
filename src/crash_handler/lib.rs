@@ -166,7 +166,7 @@ pub mod debug {
                 target_os = "netbsd",
                 target_os = "dragonfly",
                 target_os = "openbsd",
-                target_os = "macos",
+                target_vendor = "apple",
                 target_os = "solaris",
                 target_os = "illumos",
                 windows,
@@ -185,7 +185,7 @@ pub mod debug {
                 target_os = "netbsd",
                 target_os = "dragonfly",
                 target_os = "openbsd",
-                target_os = "macos",
+                target_vendor = "apple",
                 target_os = "solaris",
                 target_os = "illumos",
                 windows,
@@ -982,7 +982,7 @@ mod draft {
                                 }
                             }
                             #[cfg(any(
-                                target_os = "macos",
+                                target_vendor = "apple",
                                 target_os = "linux",
                                 target_os = "android",
                                 target_os = "freebsd"
@@ -1296,7 +1296,7 @@ mod draft {
             #[cfg(unix)]
             {
                 let limit = getrlimit_nofile().map(|l| l.cur);
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 {
                     pretty_error!(
                         "<r><red>error<r>: Your computer ran out of file descriptors <d>(<red>SystemFdQuotaExceeded<r><d>)<r>\n\n<d>Current limit: {}<r>\n\nTo fix this, try running:\n\n  <cyan>sudo launchctl limit maxfiles 2147483646<r>\n  <cyan>ulimit -n 2147483646<r>\n\nThat will only work until you reboot.\n",
@@ -1310,7 +1310,7 @@ mod draft {
                         bun_fmt::nullable_fallback(limit, b"<unknown>"),
                     );
                 }
-                #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+                #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
                 {
                     pretty_error!(
                         "\n<r><red>error<r>: Your computer ran out of file descriptors <d>(<red>SystemFdQuotaExceeded<r><d>)<r>\n\n<d>Current limit: {}<r>\n\nTo fix this, try running:\n\n  <cyan>sudo echo -e \"\\nfs.file-max=2147483646\\n\" >> /etc/sysctl.conf<r>\n  <cyan>sudo sysctl -p<r>\n  <cyan>ulimit -n 2147483646<r>\n",
@@ -1339,7 +1339,7 @@ mod draft {
             #[cfg(unix)]
             {
                 let limit = getrlimit_nofile().map(|l| l.cur);
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 {
                     pretty_error!(
                         "\n<r><red>error<r>: bun ran out of file descriptors <d>(<red>ProcessFdQuotaExceeded<r><d>)<r>\n\n<d>Current limit: {}<r>\n\nTo fix this, try running:\n\n  <cyan>ulimit -n 2147483646<r>\n\nYou may also need to run:\n\n  <cyan>sudo launchctl limit maxfiles 2147483646<r>\n",
@@ -1353,7 +1353,7 @@ mod draft {
                         bun_fmt::nullable_fallback(limit, b"<unknown>"),
                     );
                 }
-                #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+                #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
                 {
                     pretty_error!(
                         "\n<r><red>error<r>: bun ran out of file descriptors <d>(<red>ProcessFdQuotaExceeded<r><d>)<r>\n\n<d>Current limit: {}<r>\n\nTo fix this, try running:\n\n  <cyan>ulimit -n 2147483646<r>\n\nThat will only work for the current shell. To fix this for the entire system, run:\n\n  <cyan>sudo echo -e \"\\nfs.file-max=2147483646\\n\" >> /etc/sysctl.conf<r>\n  <cyan>sudo sysctl -p<r>\n",
@@ -1403,7 +1403,7 @@ mod draft {
                             }
                         }
                     }
-                    #[cfg(target_os = "macos")]
+                    #[cfg(target_vendor = "apple")]
                     {
                         pretty_error!(
                             "\nIf that still doesn't work, you may need to run:\n\n  <cyan>sudo launchctl limit maxfiles 2147483646<r>\n",
@@ -1483,7 +1483,7 @@ mod draft {
     }
 
     const ARCH_DISPLAY_STRING: &str = if cfg!(target_arch = "aarch64") {
-        if cfg!(target_os = "macos") {
+        if cfg!(target_vendor = "apple") {
             "Silicon"
         } else {
             "arm64"
@@ -1508,9 +1508,9 @@ mod draft {
 
     #[cfg(target_os = "linux")]
     type MContext = libc::mcontext_t;
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     type MContext = libc::__darwin_mcontext64;
-    #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
+    #[cfg(all(unix, not(any(target_os = "linux", target_vendor = "apple"))))]
     type MContext = core::convert::Infallible;
 
     /// The registers that the kernel saved for a signal handler. Not a `&ucontext_t`: libc's is longer than the kernel's.
@@ -1529,10 +1529,10 @@ mod draft {
             #[cfg(target_os = "linux")]
             // SAFETY: fn contract.
             let mc = Some(unsafe { &(*uc).uc_mcontext });
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             // SAFETY: fn contract.
             let mc = unsafe { (*uc).uc_mcontext.as_ref() };
-            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
             let mc = {
                 let _ = uc;
                 None
@@ -1558,17 +1558,17 @@ mod draft {
             {
                 (mc.pc as usize, mc.regs[29] as usize, mc.sp as usize)
             }
-            #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+            #[cfg(all(target_vendor = "apple", target_arch = "x86_64"))]
             {
                 let ss = &mc.__ss;
                 (ss.__rip as usize, ss.__rbp as usize, ss.__rsp as usize)
             }
-            #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+            #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
             {
                 let ss = &mc.__ss;
                 (ss.__pc as usize, ss.__fp as usize, ss.__sp as usize)
             }
-            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+            #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
             match *mc {}
         }
     }
@@ -1580,11 +1580,11 @@ mod draft {
         {
             Some(context.mcontext().regs[30] as usize)
         }
-        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
         {
             Some(context.mcontext().__ss.__lr as usize)
         }
-        #[cfg(not(all(any(target_os = "linux", target_os = "macos"), target_arch = "aarch64")))]
+        #[cfg(not(all(any(target_os = "linux", target_vendor = "apple"), target_arch = "aarch64")))]
         {
             let _ = context;
             None
@@ -1613,14 +1613,14 @@ mod draft {
         let code = info.si_code;
         let is_page_fault = match sig {
             // macOS raises SIGSEGV only where nothing is mapped, on ARM64 with SEGV_ACCERR.
-            libc::SIGSEGV => cfg!(target_os = "macos") || code == SEGV_MAPERR,
+            libc::SIGSEGV => cfg!(target_vendor = "apple") || code == SEGV_MAPERR,
             // macOS raises SIGBUS where something that cannot be run is mapped in their place.
-            libc::SIGBUS => cfg!(target_os = "macos"),
+            libc::SIGBUS => cfg!(target_vendor = "apple"),
             _ => false,
         };
         let entered = match sig {
             _ if is_page_fault => pc.filter(|&pc| pc == addr),
-            libc::SIGTRAP if cfg!(all(target_os = "macos", target_arch = "x86_64")) => {
+            libc::SIGTRAP if cfg!(all(target_vendor = "apple", target_arch = "x86_64")) => {
                 pc.map(|pc| pc.wrapping_sub(1))
             }
             libc::SIGILL if cfg!(target_arch = "aarch64") => pc,
@@ -1843,7 +1843,7 @@ mod draft {
             }
         }
         #[cfg(any(
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "linux",
             target_os = "android",
             target_os = "freebsd"
@@ -2333,7 +2333,7 @@ mod draft {
                 #[cfg(any(
                     all(target_os = "linux", target_env = "gnu"),
                     target_os = "freebsd",
-                    target_os = "macos"
+                    target_vendor = "apple"
                 ))]
                 let platform = bun_analytics::GenerateHeader::generate_platform::for_os();
                 #[cfg(all(target_os = "linux", target_env = "gnu"))]
@@ -2394,7 +2394,7 @@ mod draft {
                     )
                     .map_err(fmt_err)?;
                 }
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 {
                     writeln!(writer, "macOS v{}", bstr::BStr::new(platform.version))
                         .map_err(fmt_err)?;
@@ -2564,11 +2564,11 @@ mod draft {
             {
                 b'A'
             }
-            #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+            #[cfg(all(target_vendor = "apple", target_arch = "x86_64"))]
             {
                 b'm'
             }
-            #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+            #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
             {
                 b'M'
             }
@@ -2652,7 +2652,7 @@ mod draft {
                     },
                 });
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 let address = if addr == 0 { 0 } else { addr - 1 };
 
@@ -2713,7 +2713,7 @@ mod draft {
                 let _ = name_bytes;
                 return None;
             }
-            #[cfg(not(any(windows, target_os = "macos")))]
+            #[cfg(not(any(windows, target_vendor = "apple")))]
             {
                 let _ = name_bytes;
                 let address = addr.saturating_sub(1);
@@ -2915,7 +2915,7 @@ mod draft {
         }
 
         // Change in v1.1.10: enable crash reporter auto upload on macOS and Windows.
-        if cfg!(target_os = "macos") || cfg!(windows) {
+        if cfg!(target_vendor = "apple") || cfg!(windows) {
             return true;
         }
 
@@ -2969,7 +2969,7 @@ mod draft {
             let _ = windows::start_process(cmd_line.slice());
         }
         #[cfg(any(
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "linux",
             target_os = "android",
             target_os = "freebsd"

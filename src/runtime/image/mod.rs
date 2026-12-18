@@ -32,7 +32,7 @@ pub(crate) mod codec_bmp;
 #[path = "codec_gif.rs"]
 pub(crate) mod codec_gif;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 #[path = "backend_coregraphics.rs"]
 pub(crate) mod backend_coregraphics;
 

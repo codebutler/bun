@@ -263,7 +263,7 @@ impl InstallCompletionsCommand {
                             }
                         }
 
-                        #[cfg(target_os = "macos")]
+                        #[cfg(target_vendor = "apple")]
                         {
                             // homebrew fish
                             completions_dir = if cfg!(target_arch = "aarch64") {

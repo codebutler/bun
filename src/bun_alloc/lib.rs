@@ -173,11 +173,11 @@ pub mod default_alloc {
         // `check-all` target including Windows) stays on mimalloc.
         #[cfg(all(bun_asan, target_os = "linux"))]
         return unsafe { libc::malloc_usable_size(ptr.cast_mut()) };
-        #[cfg(all(bun_asan, target_os = "macos"))]
+        #[cfg(all(bun_asan, target_vendor = "apple"))]
         return unsafe { libc::malloc_size(ptr) };
         // SAFETY: caller guarantees `ptr` is a live mimalloc allocation (the
         // non-null check above already handled null).
-        #[cfg(not(any(all(bun_asan, target_os = "linux"), all(bun_asan, target_os = "macos"))))]
+        #[cfg(not(any(all(bun_asan, target_os = "linux"), all(bun_asan, target_vendor = "apple"))))]
         return unsafe { crate::mimalloc::mi_usable_size(ptr) };
     }
 }

@@ -100,10 +100,10 @@ impl CopyFile {
         let source_file = &self.source.data.as_file().pathlike;
         let destination_file = &self.destination.data.as_file().pathlike;
 
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         let known_stat: Option<Stat> = None;
         // clonefile() is the fastest way to copy a file, so it goes first.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let known_stat = match (source_file, destination_file) {
             (PathOrFileDescriptor::Path(from), PathOrFileDescriptor::Path(to))
                 if self.offset == 0 =>
@@ -161,7 +161,7 @@ impl CopyFile {
         Ok(copied)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn finish_clone(&self, to: &bun_core::ZStr, stat: &Stat) -> bun_sys::Result<SizeType> {
         let size = size_of_file(stat);
         let copied = if self.max_length != MAX_SIZE && self.max_length < size {
@@ -217,7 +217,7 @@ impl CopyFile {
             Ok(self.copy_in_kernel(syscall, src, dest, max_length)?)
         }
 
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         {
             let mut copied = 0;
             // Copying from offset 0 and trimming with ftruncate() needs a destination opened with O_TRUNC.
@@ -226,7 +226,7 @@ impl CopyFile {
                 return Ok(copied);
             }
 
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 let size = size_of_file(stat);
                 let data = bun_sys::darwin::COPYFILE {

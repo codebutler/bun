@@ -23,11 +23,11 @@ const SEARCH: i32 = O::PATH | O::DIRECTORY;
 const SEARCH: i32 = libc::O_SEARCH | O::DIRECTORY;
 
 // <sys/fcntl.h> and <sys/errno.h> of the macOS 26 SDK.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const O_RESOLVE_BENEATH: i32 = 0x0000_1000;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const ENOTCAPABLE: i32 = 107;
-#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
 use libc::{ENOTCAPABLE, O_RESOLVE_BENEATH};
 
 /// As many as the kernel follows for one path.
@@ -65,9 +65,9 @@ pub fn openat(dir: Fd, path: &ZStr, flags: i32, mode: Mode, symlinks: Symlinks) 
 }
 
 fn open_without_symlinks(dir: Fd, path: &ZStr, flags: i32, mode: Mode) -> Maybe<Fd> {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     return crate::openat(dir, path, flags | O::NOFOLLOW_ANY, mode);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     open_component_by_component(dir, path, flags, mode)
 }
 
@@ -91,7 +91,7 @@ fn openat_by_kernel(
         let result = crate::openat2_if_available(dir, path, flags, mode, resolve)?;
         Some(result.map_err(|e| Error::from_code_int(e, Tag::open).with_path(path.as_bytes())))
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         let resolve = match (kernel_resolves_beneath(dir), symlinks) {
             (Err(err), _) => return Some(Err(err)),
@@ -101,7 +101,7 @@ fn openat_by_kernel(
         };
         Some(crate::openat(dir, path, flags | resolve, mode).map_err(not_capable_is_exdev))
     }
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
     {
         if symlinks == Symlinks::Refuse || !kernel_may_resolve() {
             return None;
@@ -198,7 +198,7 @@ fn in_parent<T>(
 }
 
 /// `O_NOFOLLOW` covers only the last component, so each one is opened by a call of its own.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 fn open_component_by_component(dir: Fd, path: &ZStr, flags: i32, mode: Mode) -> Maybe<Fd> {
     let with_path = |e: Error| e.with_path(path.as_bytes());
     let mut names = strings::split(path.as_bytes(), b"/")
@@ -382,7 +382,7 @@ fn kernel_may_resolve() -> bool {
 }
 
 /// Refusing to leave `dir` the way macOS 26 does. 15.4 documents other semantics, and older kernels ignore the flag.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn kernel_resolves_beneath(dir: Fd) -> Maybe<bool> {
     static CACHED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if let Some(known) = CACHED.get() {

@@ -51,7 +51,7 @@ pub fn terminal_width() -> usize {
 /// Returns the process's peak memory as the operating system accounts for it. Excludes memory that
 /// has been released but not yet reclaimed, which `getrusage` counts.
 pub fn peak_memory() -> u64 {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         let mut info: libc::rusage_info_v4 = bun_core::ffi::zeroed();
         // SAFETY: `info` has the type that `RUSAGE_INFO_V4` fills in, and it outlives the call.
@@ -73,7 +73,7 @@ fn peak_rss() -> u64 {
         return 0;
     }
     // `ru_maxrss` is in bytes on macOS and in kilobytes on Linux.
-    if cfg!(target_os = "macos") {
+    if cfg!(target_vendor = "apple") {
         usage.ru_maxrss as u64
     } else {
         usage.ru_maxrss as u64 * 1024

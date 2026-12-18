@@ -19,7 +19,7 @@ use bun_jsc::{
     self as jsc, EncodedSliceJsc, ErrorCode, JSGlobalObject, JSObject, JSPropertyIterator, JSValue,
     JsClass, JsError, JsResult, SystemError,
 };
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use bun_paths as path;
 use bun_ptr::VecCellExt as _;
 use bun_resolver::fs as Fs;
@@ -55,7 +55,7 @@ use super::get_dl_error;
 /// This is dangerous as it allows overwriting executable regions of memory.
 /// Do not pass in user-defined functions (including JSFunctions).
 fn dangerously_run_without_jit_protections<R>(func: impl FnOnce() -> R) -> R {
-    const HAS_PROTECTION: bool = cfg!(all(target_arch = "aarch64", target_os = "macos"));
+    const HAS_PROTECTION: bool = cfg!(all(target_arch = "aarch64", target_vendor = "apple"));
     if HAS_PROTECTION {
         // SAFETY: aarch64 macOS only; toggles W^X for the current thread
         unsafe { pthread_jit_write_protect_np(false as c_int) };
@@ -318,7 +318,7 @@ mod stdarg {
         pub(super) fn perror(_: *const c_char);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     mod mac {
         use super::*;
         use core::sync::atomic::AtomicPtr;
@@ -354,7 +354,7 @@ mod stdarg {
                 .expect("Failed to add macos symbols");
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     mod mac {
         use super::*;
         pub(super) fn inject(_: &TCC::State) {}
@@ -453,11 +453,11 @@ enum DeferredError {
 
 // Process-lifetime singletons — PORTING.md §Forbidden: use OnceLock, never
 // `static mut` + leak. `ZBox` is the sanctioned owned-ZStr type.
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+#[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
 static CACHED_DEFAULT_SYSTEM_INCLUDE_DIR: OnceLock<bun_core::ZBox> = OnceLock::new();
 #[cfg(any(target_os = "linux", target_os = "android"))]
 static CACHED_DEFAULT_SYSTEM_LIBRARY_DIR: OnceLock<bun_core::ZBox> = OnceLock::new();
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+#[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
 static CACHED_DEFAULT_SYSTEM_INCLUDE_DIR_ONCE: std::sync::Once = std::sync::Once::new();
 
 impl CompileC {
@@ -477,9 +477,9 @@ impl CompileC {
 
     pub(crate) const DEFAULT_TCC_OPTIONS: &'static str = "-std=c11 -Wl,--export-all-symbols -g -O2";
 
-    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
     fn get_system_root_dir_once() {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // Run `xcrun -sdk macosx -show-sdk-path` to auto-detect the
             // active SDK root. The Rust `bun::spawn_sync` helper isn't ported
@@ -562,7 +562,7 @@ impl CompileC {
         }
     }
 
-    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
     fn get_system_include_dir() -> Option<&'static ZStr> {
         CACHED_DEFAULT_SYSTEM_INCLUDE_DIR_ONCE.call_once(Self::get_system_root_dir_once);
         CACHED_DEFAULT_SYSTEM_INCLUDE_DIR
@@ -618,7 +618,7 @@ impl CompileC {
             }
         }
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             'add_system_include_dir: {
                 let dirs_to_try: [&[u8]; 2] = [
@@ -1439,7 +1439,7 @@ impl FFI {
                 // Android shared libraries are `.so` (ELF, same as Linux/FreeBSD).
                 #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
                 () => b"so",
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 () => b"dylib",
                 #[cfg(windows)]
                 () => b"dll",

@@ -1407,7 +1407,7 @@ fn stop_dns_for_vm_teardown() -> SweepResult {
     if let Some(stop) = state.stop_dns.get() {
         result = result.and(stop());
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     crate::dns_jsc::dns_sd::SharedConnection::close_for_terminate();
     result
 }

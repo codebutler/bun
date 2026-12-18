@@ -908,11 +908,11 @@ pub const DEFAULT_THREAD_STACK_SIZE: u32 = {
         let _ = DEFAULT;
         0x1200000
     }
-    #[cfg(all(not(target_os = "macos"), not(windows)))]
+    #[cfg(all(not(target_vendor = "apple"), not(windows)))]
     {
         DEFAULT
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         // 16384 is the page size on arm64
         // macOS and a safe multiple of the 4096-byte x64 page size.

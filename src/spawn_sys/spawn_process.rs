@@ -12,7 +12,7 @@ use std::os::windows::io::{BorrowedHandle, OwnedHandle};
 #[cfg(unix)]
 use bun_core::CStrList;
 use bun_core::CStrRef;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use bun_core::Output;
 #[cfg(windows)]
 use bun_sys::windows::process::InheritedHandles;
@@ -529,9 +529,9 @@ impl SpawnResult {
 // ──────────────────────────────────────────────────────────────────────────
 
 // Apple `<spawn.h>` extensions not exported by the `libc` crate.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const POSIX_SPAWN_CLOEXEC_DEFAULT: i32 = 0x4000; // _POSIX_SPAWN_CLOEXEC_DEFAULT
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const POSIX_SPAWN_SETEXEC: i32 = 0x0040; // POSIX_SPAWN_SETEXEC
 
 /// What `spawn_process_posix` does to descriptors once the child has them.
@@ -583,12 +583,12 @@ pub fn spawn_process_posix(
     #[cfg(target_os = "android")]
     let (setsigdef, setsigmask) = (0x04_i32, 0x08_i32);
     let flags: i32 = {
-        #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
         let mut f: i32 = setsigdef | setsigmask;
-        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
         let f: i32 = setsigdef | setsigmask;
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             f |= POSIX_SPAWN_CLOEXEC_DEFAULT;
 
@@ -613,7 +613,7 @@ pub fn spawn_process_posix(
                 // the libc crate only exposes it for `target_os = "linux"`.
                 f |= 0x80;
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 // Darwin <spawn.h>: 0x0400 (libc crate omits the constant).
                 f |= 0x0400;
@@ -791,7 +791,7 @@ pub fn spawn_process_posix(
                 // write end for readability (e.g. Python's asyncio connect_write_pipe)
                 // to interpret it as "connection closed" and tear down their transport.
                 // The socketpair is already used unidirectionally by convention.
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 {
                     // macOS seems to default to around 8 KB for the buffer size
                     // this is comically small.
@@ -874,7 +874,7 @@ pub fn spawn_process_posix(
                     };
 
                 // As for stdin, stdout and stderr, but both ends read and write.
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 for fd in fds {
                     use bun_sys::net::setsockopt_int;
                     let _ = setsockopt_int(fd, libc::SOL_SOCKET, libc::SO_RCVBUF, 1024 * 512);

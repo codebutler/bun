@@ -256,7 +256,7 @@ fn find_chrome(explicit_path: Option<&CStr>) -> Option<ZBox> {
     // allowlists notarized bundles but blocks unsigned binaries in cache
     // dirs; Playwright's chrome-headless-shell is unsigned and SIGKILLs at
     // exec on a locked-down dev machine while Chrome.app runs.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         let bundles: [&[u8]; 5] = [
             b"Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -346,10 +346,10 @@ fn find_playwright_shell() -> Option<ZBox> {
     #[cfg(windows)]
     let (root, cache_subpath): (&[u8], &[u8]) =
         (getenv_z(zstr!("LOCALAPPDATA"))?, b"ms-playwright");
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     let (root, cache_subpath): (&[u8], &[u8]) =
         (env_var::HOME.get()?, b"Library/Caches/ms-playwright");
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_vendor = "apple")))]
     let (root, cache_subpath): (&[u8], &[u8]) = (env_var::HOME.get()?, b".cache/ms-playwright");
 
     let cache_dir = Path::join(&[root, cache_subpath]);
@@ -405,7 +405,7 @@ fn find_playwright_shell() -> Option<ZBox> {
         } else {
             "x64"
         };
-        let plat: &str = if cfg!(target_os = "macos") {
+        let plat: &str = if cfg!(target_vendor = "apple") {
             "mac"
         } else {
             "linux"
@@ -866,7 +866,7 @@ fn read_dev_tools_active_port(out_buf: &mut Vec<u8>) -> Option<()> {
         return None;
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     let candidates: &[&[u8]] = &[
         b"Library/Application Support/Google/Chrome/DevToolsActivePort",
         b"Library/Application Support/Google/Chrome Canary/DevToolsActivePort",
@@ -895,7 +895,7 @@ fn read_dev_tools_active_port(out_buf: &mut Vec<u8>) -> Option<()> {
         b"Microsoft\\Edge\\User Data\\DevToolsActivePort",
     ];
     #[cfg(not(any(
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "linux",
         target_os = "android",
         windows

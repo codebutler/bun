@@ -3,10 +3,10 @@ use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::OnceLock;
 
 use bun_core::env_var;
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+#[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
 use bun_semver as semver;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use bun_core::slice_to_nul;
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -370,10 +370,10 @@ pub mod generate_header {
         // macOS
         // ──────────────────────────────────────────────────────────────────
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         static OSVERSION_NAME: OnceLock<[u8; 32]> = OnceLock::new();
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         fn for_mac() -> Platform {
             let buf: &'static [u8; 32] = OSVERSION_NAME.get_or_init(|| {
                 let mut name = [0u8; 32];
@@ -416,7 +416,7 @@ pub mod generate_header {
 
         pub fn for_os() -> Platform {
             *PLATFORM_.get_or_init(|| {
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 {
                     return for_mac();
                 }
@@ -445,10 +445,10 @@ pub mod generate_header {
         // Before macOS 15.6 (xnu-11417.140.69), recvmsg_x's soreceive_m_list()
         // leaks the socket lock: concurrent batch-receives on one shared UDP
         // socket deadlock the kernel and black-hole all loopback until reboot.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         static USE_MSGX_ON_MACOS_15_6_OR_LATER: OnceLock<bool> = OnceLock::new();
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         fn detect_use_msgx_on_macos_15_6_or_later() -> bool {
             let parsed = semver::Version::parse_utf8(for_os().version);
             let version = parsed.version.min();
@@ -457,12 +457,12 @@ pub mod generate_header {
 
         #[unsafe(no_mangle)]
         extern "C" fn Bun__doesMacOSVersionSupportSendRecvMsgX() -> i32 {
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(target_vendor = "apple"))]
             {
                 // this should not be used on non-mac platforms.
                 0
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 *USE_MSGX_ON_MACOS_15_6_OR_LATER.get_or_init(detect_use_msgx_on_macos_15_6_or_later)
                     as i32

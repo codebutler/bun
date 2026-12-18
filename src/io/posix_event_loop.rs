@@ -31,7 +31,7 @@ where
 /// the kernel stores the errno *value* in `data`. That is not the -1-sentinel
 /// return-code convention `errno_sys` decodes — feeding `data` through it
 /// yields `None` for every real errno.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_vendor = "apple", test))]
 #[inline]
 fn kevent_change_error(data: i64) -> sys::Result<()> {
     sys::Result::Err(sys::Error::from_code(
@@ -67,13 +67,13 @@ use crate::{EventLoopCtx, EventLoopCtxKind, FileType};
 // ──────────────────────────────────────────────────────────────────────────
 
 // Debug-only diagnostic; `Relaxed` (no synchronization implied).
-#[cfg(all(target_os = "macos", debug_assertions))]
+#[cfg(all(target_vendor = "apple", debug_assertions))]
 static MAX_GENERATION_NUMBER: core::sync::atomic::AtomicUsize =
     core::sync::atomic::AtomicUsize::new(0);
 
 /// Darwin uses the extended `kevent64_s` (extra `ext` field carries our
 /// generation number); FreeBSD only has the plain `struct kevent`.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 type KQueueEvent = bun_sys::darwin::kevent64_s;
 #[cfg(target_os = "freebsd")]
 type KQueueEvent = bun_sys::freebsd::Kevent;
@@ -103,7 +103,7 @@ fn make_kevent(
 
 /// The kernel value is the
 /// same as Darwin/OpenBSD (sys/event.h: `#define EV_EOF 0x8000`).
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 const EV_EOF: u16 = 0x8000;
 
 /// Shared borrows only: the kernel holds its address.
@@ -117,7 +117,7 @@ pub struct FilePoll {
     /// That means we might run into situations where the event is stale.
     /// on macOS kevent64 has an extra pointer field so we use it for that
     /// linux doesn't have a field like that
-    #[cfg(all(target_os = "macos", debug_assertions))]
+    #[cfg(all(target_vendor = "apple", debug_assertions))]
     generation_number: usize,
 
     /// Where it is registered and counted, and whose `Store` the slot is from.
@@ -135,9 +135,9 @@ enum State {
 
 impl FilePoll {
     fn generation_number(&self) -> usize {
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(all(target_vendor = "apple", debug_assertions))]
         return self.generation_number;
-        #[cfg(not(all(target_os = "macos", debug_assertions)))]
+        #[cfg(not(all(target_vendor = "apple", debug_assertions)))]
         0
     }
 
@@ -193,17 +193,17 @@ impl FilePoll {
         FileType::Pipe
     }
 
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     fn on_kqueue_event(&self, kqueue_event: &KQueueEvent) -> IoEvent {
         self.update_flags(Flags::from_kqueue_event(kqueue_event));
         syslog!("onKQueueEvent: {}", self);
 
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(all(target_vendor = "apple", debug_assertions))]
         debug_assert!(self.generation_number == kqueue_event.ext[0] as usize);
 
         // EVFILT_MEMORYSTATUS reports the pressure level in `fflags`, not `data`;
         // thread it through `size_or_offset` so the dispatch arm can read it.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         if kqueue_event.filter == bun_sys::darwin::EVFILT::MEMORYSTATUS {
             return self.on_update(kqueue_event.fflags as i64);
         }
@@ -318,14 +318,14 @@ impl FilePoll {
         #[cfg(any(
             target_os = "linux",
             target_os = "android",
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "freebsd"
         ))]
         return self.register_impl(flag, one_shot);
         #[cfg(not(any(
             target_os = "linux",
             target_os = "android",
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "freebsd"
         )))]
         {
@@ -337,7 +337,7 @@ impl FilePoll {
     #[cfg(any(
         target_os = "linux",
         target_os = "android",
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "freebsd"
     ))]
     fn register_impl(&self, flag: PollKind, one_shot: OneShotFlag) -> sys::Result<()> {
@@ -409,7 +409,7 @@ impl FilePoll {
                 return errno;
             }
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             use bun_sys::darwin::{EV, EVFILT, NOTE, kevent64_s};
             let one_shot_flag: u16 = if !self.has_flag(Flags::OneShot) {
@@ -569,14 +569,14 @@ impl FilePoll {
         #[cfg(any(
             target_os = "linux",
             target_os = "android",
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "freebsd"
         ))]
         let result = self.unregister_impl(loop_, force_unregister);
         #[cfg(not(any(
             target_os = "linux",
             target_os = "android",
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "freebsd"
         )))]
         let result: sys::Result<()> = {
@@ -590,7 +590,7 @@ impl FilePoll {
     #[cfg(any(
         target_os = "linux",
         target_os = "android",
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "freebsd"
     ))]
     fn unregister_impl(&self, loop_: &Loop, force_unregister: bool) -> sys::Result<()> {
@@ -659,7 +659,7 @@ impl FilePoll {
                 e => return sys::Result::Err(sys::Error::from_code(e, sys::Tag::epoll_ctl)),
             }
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             use bun_sys::darwin::{EV, EVFILT, NOTE, kevent64, kevent64_s};
             // SAFETY: all-zero is a valid kevent64_s
@@ -887,9 +887,9 @@ pub enum Flags {
 pub type FlagsSet = enumset::EnumSet<Flags>;
 
 impl Flags {
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     pub(crate) fn from_kqueue_event(kqueue_event: &KQueueEvent) -> FlagsSet {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         use bun_sys::darwin::EVFILT;
         #[cfg(target_os = "freebsd")]
         use bun_sys::freebsd::EVFILT;
@@ -907,11 +907,11 @@ impl Flags {
         } else if kqueue_event.filter == EVFILT::PROC {
             flags.insert(Flags::Process);
         } else {
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             if kqueue_event.filter == EVFILT::MACHPORT {
                 flags.insert(Flags::Machport);
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             if kqueue_event.filter == EVFILT::MEMORYSTATUS {
                 flags.insert(Flags::MemoryPressure);
             }
@@ -1061,7 +1061,7 @@ impl<const FORCE_UNREGISTER: bool> OwnedFilePoll<FORCE_UNREGISTER> {
             flags: Cell::new(FlagsSet::empty()),
             state: Cell::new(State::Owned(owner)),
             event_loop,
-            #[cfg(all(target_os = "macos", debug_assertions))]
+            #[cfg(all(target_vendor = "apple", debug_assertions))]
             // Single-threaded event loop so `Relaxed` ordering is sufficient.
             generation_number: MAX_GENERATION_NUMBER
                 .fetch_add(1, core::sync::atomic::Ordering::Relaxed)
@@ -1169,7 +1169,7 @@ unsafe extern "C" fn Bun__internal_dispatch_ready_poll(loop_: &Loop, tagged_poin
 
     let ev = loop_.current_ready_event();
 
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     let event = file_poll.on_kqueue_event(&ev);
     #[cfg(any(target_os = "linux", target_os = "android"))]
     let event = file_poll.on_epoll_event(&ev);
@@ -1178,7 +1178,7 @@ unsafe extern "C" fn Bun__internal_dispatch_ready_poll(loop_: &Loop, tagged_poin
     unsafe { __bun_run_io(owner, event) };
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 static TIMEOUT: bun_sys::posix::timespec = bun_sys::posix::timespec {
     tv_sec: 0,
     tv_nsec: 0,

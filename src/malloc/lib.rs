@@ -3,7 +3,7 @@
 #![deny(unsafe_code)]
 #![cfg_attr(bun_asan, feature(sanitize))]
 #![cfg_attr(
-    not(any(target_os = "android", all(target_os = "macos", not(miri)))),
+    not(any(target_os = "android", all(target_vendor = "apple", not(miri)))),
     feature(thread_local)
 )]
 

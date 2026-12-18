@@ -213,7 +213,7 @@ fn is_unbounded_pipe(body: &HTTPRequestBody) -> bool {
 
 /// With kqueue, a FIFO in the file system reads as ended until it has a writer, and macOS doesn't report that the last one left.
 fn can_poll_for_end_of_pipe(stat: &bun_sys::Stat) -> bool {
-    if cfg!(target_os = "macos") {
+    if cfg!(target_vendor = "apple") {
         stat.st_dev == 0
     } else if cfg!(target_os = "freebsd") {
         stat.st_nlink == 0

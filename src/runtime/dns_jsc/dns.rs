@@ -16,7 +16,7 @@ use bun_collections::{BoundedArray, IntegerBitSet};
 use bun_core::Output;
 use bun_core::ip_address::{self, IpText};
 use bun_core::{self as bun, Fd, env_var, fmt as bun_fmt, strings};
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use bun_dns::GetAddrInfoResult;
 use bun_dns::os::Os;
 use bun_dns::{
@@ -95,7 +95,7 @@ bun_output::declare_scope!(DNSResolver, visible);
 // dns_sd (macOS): DNSServiceQueryRecord over one shared mDNSResponder connection, no per-lookup threads.
 // ──────────────────────────────────────────────────────────────────────────
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 #[path = "dns_sd.rs"]
 pub(crate) mod dns_sd;
 
@@ -1339,7 +1339,7 @@ pub(crate) mod internal {
         after_result_entries(req, result.map(|list| process_results(list.addresses())));
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn lookup_dns_sd(req: Arc<Request>, loop_: &Loop) -> Result<(), Arc<Request>> {
         use bun_uws::InternalLoopDataExt as _;
 
@@ -1372,7 +1372,7 @@ pub(crate) mod internal {
     }
 
     /// Complete an internal request through `process_results` (happy-eyeballs order).
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(super) fn dns_sd_complete(req: Arc<Request>, results: &mut [GetAddrInfoResult]) {
         if results.is_empty() {
             after_result_entries(req, Err(dns_sd::EMPTY_STATUS));
@@ -1610,7 +1610,7 @@ pub(crate) mod internal {
         }
 
         // if dns_sd is unavailable, fall back to the work pool
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let Err(req) = lookup_dns_sd(req, loop_) else {
             bun_output::scoped_log!(
                 dns,
@@ -1619,7 +1619,7 @@ pub(crate) mod internal {
             );
             return caller_ref.map(Lookup::Pending);
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         let _ = loop_;
 
         bun_output::scoped_log!(
@@ -2385,7 +2385,7 @@ impl Resolver {
         else {
             return;
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let pending = match opts.backend {
             GetAddrInfoBackend::System => match dns_sd::start(&query, pending) {
                 Ok(()) => return,

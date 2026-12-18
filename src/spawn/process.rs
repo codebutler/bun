@@ -1,6 +1,6 @@
 use core::cell::{Cell, OnceCell};
 use core::ffi::c_int;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use core::ffi::c_void;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use core::sync::atomic::AtomicI32;
@@ -10,7 +10,7 @@ use core::sync::atomic::Ordering;
 #[cfg(windows)]
 use std::os::windows::io::{AsHandle as _, AsRawHandle as _, OwnedHandle};
 
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
 use bun_core::Global;
 #[cfg(unix)]
 use bun_core::Output;
@@ -296,7 +296,7 @@ impl Process {
             return None;
         }
         let err_ = self.rewatch_posix().err()?;
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         if err_.get_errno() == bun_sys::E::ESRCH {
             // ESRCH with nothing to reap: the child has started to exit (`proc_find` fails from then on)
             // but isn't a zombie yet. That can last: see `reap_on_thread`.
@@ -316,7 +316,7 @@ impl Process {
     ///
     /// A blocking `wait4` here can deadlock. The session leader of a pty drains its controlling terminal while it
     /// exits (`ttywait` in xnu's `proc_exit`), before it can be reaped, and this loop is what reads the pty's master.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn reap_on_thread(self: &RefPtr<Self>) -> Result<(), std::io::Error> {
         if self.is_on_waiter_thread() {
             return Ok(());
@@ -345,7 +345,7 @@ impl Process {
                 #[cfg(unix)]
                 if err.get_errno() == bun_sys::E::ESRCH {
                     // Not blocking on macOS, so a child that is still exiting goes to `reap_on_thread`.
-                    return Ok(self.wait(cfg!(not(target_os = "macos")), rusage));
+                    return Ok(self.wait(cfg!(not(target_vendor = "apple")), rusage));
                 }
                 if let Some(status) = self.kill_and_reap(rusage) {
                     return Ok(Some(self.on_exit(status)));
@@ -415,7 +415,7 @@ impl Process {
             return Ok(());
         }
         // A `reap_on_thread` thread is waiting for this pid already, and its result will arrive.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         if self.is_on_waiter_thread() {
             return Ok(());
         }
@@ -499,7 +499,7 @@ impl Process {
         }
         self.send_signal(libc::SIGKILL as u8).ok()?;
         // Blocking here has the deadlock of `reap_on_thread` too: a killed child drains its terminal like any other.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let Some(status) = Status::from(
             self.pid,
             &posix_spawn::wait4(self.pid, libc::WNOHANG, Some(rusage)),
@@ -507,7 +507,7 @@ impl Process {
             let _ = self.reap_on_thread();
             return None;
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         let status = Status::from(self.pid, &posix_spawn::wait4(self.pid, 0, Some(rusage)))?;
         match status {
             Status::Signaled(signal) if signal == libc::SIGKILL as u8 => None,
@@ -1002,7 +1002,7 @@ pub mod waiter_thread_posix {
     }
 
     /// Blocks in `wait4(pid, 0)` on a detached thread and posts the result to the owning loop.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(crate) fn reap_on_thread(process: RefPtr<Process>) -> Result<(), std::io::Error> {
         let pid = process.pid;
         let process = SendPtr(process);
@@ -1583,7 +1583,7 @@ mod spawn_process_body {
             Bun__currentSyncPID, Bun__registerSignalsForForwarding,
             Bun__sendPendingSignalIfNecessary, Bun__unregisterSignalsForForwarding, kill,
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         use bun_spawn_sys::ffi::{
             Bun__noOrphans_begin, Bun__noOrphans_onExit, Bun__noOrphans_onFork,
             Bun__noOrphans_releaseKq,
@@ -1636,17 +1636,17 @@ mod spawn_process_body {
             safe fn tcgetpgrp(fd: c_int) -> libc::pid_t;
             safe fn tcsetpgrp(fd: c_int, pgrp: libc::pid_t) -> c_int;
             safe fn getpgrp() -> libc::pid_t;
-            #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+            #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
             safe fn getppid() -> libc::pid_t;
             safe fn isatty(fd: c_int) -> c_int;
             /// No args; returns -1/errno on failure. macOS-only caller below.
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             safe fn kqueue() -> c_int;
         }
 
         #[cfg(unix)]
         impl JobControl {
-            #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+            #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
             fn is_active(&self) -> bool {
                 self.prev > 0
             }
@@ -1684,7 +1684,7 @@ mod spawn_process_body {
             /// returns, and on resume gives the terminal back to the script (only
             /// if the shell `fg`'d us — for `bg` the shell keeps foreground and
             /// the script runs as a background pgroup like any other job).
-            #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+            #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
             fn on_child_stopped(&self) {
                 if self.prev <= 0 {
                     return; // non-TTY: never asked for stop reports
@@ -1747,7 +1747,7 @@ mod spawn_process_body {
             // thread still tears the whole process down if our parent dies.
             let no_orphans = ParentDeathWatchdog::is_enabled()
                 && bun_spawn_sys::pdeathsig::is_arming_thread()
-                && !(cfg!(target_os = "macos") && options.use_execve_on_macos);
+                && !(cfg!(target_vendor = "apple") && options.use_execve_on_macos);
 
             // Snapshot pre-existing direct children so the disarm defer can tell
             // subreaper-adopted orphans (ppid==us) apart from `Bun.spawn` siblings
@@ -1799,9 +1799,9 @@ mod spawn_process_body {
             // scan root after spawn.
             // LIFO: `no_orphans_kq` drops (closes) LAST — after killSyncScriptTree()
             // (which scans via m_kq) and the releaseKq() defer below.
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             let mut no_orphans_kq: Option<File> = None;
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             if no_orphans {
                 let kq = kqueue();
                 if kq >= 0 {
@@ -1810,7 +1810,7 @@ mod spawn_process_body {
             }
             // LIFO: runs after killSyncScriptTree() (which needs m_kq live for
             // its NOTE_FORK-drain rescan), before `no_orphans_kq` drops/closes.
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             scopeguard::defer! {
                 if no_orphans_kq.is_some() {
                     Bun__noOrphans_releaseKq();
@@ -1853,7 +1853,7 @@ mod spawn_process_body {
                 // and stashes kq so `scan()` can EV_ADD NOTE_FORK|NOTE_EXIT on
                 // each discovered descendant. waitMacKqueue registers the
                 // script's own knote.
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 if let Some(kq) = &no_orphans_kq {
                     Bun__noOrphans_begin(kq.fd().native(), process.pid);
                 }
@@ -1925,10 +1925,10 @@ mod spawn_process_body {
             let status: Status = 'blk: {
                 if no_orphans
                     && (cfg!(any(target_os = "linux", target_os = "android"))
-                        || cfg!(target_os = "macos"))
+                        || cfg!(target_vendor = "apple"))
                 {
                     let ppid = ParentDeathWatchdog::ppid_to_watch().unwrap_or(0);
-                    #[cfg(target_os = "macos")]
+                    #[cfg(target_vendor = "apple")]
                     let r: Option<Maybe<Status>> = wait_mac_kqueue(
                         process.pid,
                         ppid,
@@ -1951,7 +1951,7 @@ mod spawn_process_body {
                     #[cfg(not(any(
                         target_os = "linux",
                         target_os = "android",
-                        target_os = "macos"
+                        target_vendor = "apple"
                     )))]
                     let r: Option<Maybe<Status>> = {
                         let _ = ppid;
@@ -2047,7 +2047,7 @@ mod spawn_process_body {
         /// the plain `poll()`+`wait4()` loop so `.buffer` stdio still drains (a
         /// blind `reapChild()` would drop captured output or deadlock if the
         /// child fills the pipe while we block in `wait4`).
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         fn wait_mac_kqueue(
             child: libc::pid_t,
             ppid: libc::pid_t,

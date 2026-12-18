@@ -786,7 +786,7 @@ impl Disk {
             directories: ShardedMap::default(),
             working_directory: Vec::new(),
             real_directories: ShardedMap::default(),
-            reader_limit: cfg!(target_os = "macos").then(|| {
+            reader_limit: cfg!(target_vendor = "apple").then(|| {
                 let read_slots = bun_threading::Semaphore::default();
                 for _ in 0..READERS {
                     read_slots.post();
@@ -1774,7 +1774,7 @@ impl Host for Disk {
         // The second and later files read from a directory are opened relative to the directory. An absolute path makes
         // the kernel look up every directory on the way again, and all threads contend on the ones near the root. For a
         // single file, opening the directory costs that walk and more. On macOS it always does: opens wait for one lock.
-        let read = if cfg!(target_os = "macos") || reader.directory != parent {
+        let read = if cfg!(target_vendor = "apple") || reader.directory != parent {
             reader.handle = None;
             reader.directory.clear();
             reader.directory.extend_from_slice(parent);

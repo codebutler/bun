@@ -1299,7 +1299,7 @@ pub mod fs {
                     })
                     .as_slice();
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 return b"/private/tmp";
             }
@@ -1307,7 +1307,7 @@ pub mod fs {
             {
                 return b"/data/local/tmp";
             }
-            #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
+            #[cfg(not(any(target_os = "windows", target_vendor = "apple", target_os = "android")))]
             {
                 b"/tmp"
             }

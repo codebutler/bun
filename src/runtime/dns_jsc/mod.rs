@@ -2,7 +2,7 @@
 
 #[path = "dns.rs"]
 mod dns_body;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub(crate) use dns_body::dns_sd;
 pub(crate) use dns_body::{DeferredAnswers, Order, Resolver, internal, netc};
 

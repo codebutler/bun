@@ -39,7 +39,7 @@ mod process_windows;
 #[path = "node/node_crypto_binding.rs"]
 pub(crate) mod crypto;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 #[path = "node/fs_events.rs"]
 pub(crate) mod fs_events;
 

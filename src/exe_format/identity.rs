@@ -400,7 +400,7 @@ mod process {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod process {
     use bun_sys::macho::{MAIN_EXECUTABLE_HEADER, main_executable_load_commands};
 
@@ -448,7 +448,7 @@ mod process {
     target_os = "linux",
     target_os = "android",
     target_os = "freebsd",
-    target_os = "macos",
+    target_vendor = "apple",
     windows
 )))]
 mod process {

@@ -14,7 +14,7 @@ use bun_sys::{E, Maybe, PosixStat};
 
 use crate::sock;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod macos;
 #[cfg(windows)]
 mod windows;
@@ -208,9 +208,9 @@ impl<P: Poll> System for Os<P> {
         source.map_or(Route::Unknown, |source| Route::From(source.ip()))
     }
 
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(any(target_vendor = "apple", windows))]
     fn configure(&mut self, config: &mut bun_dns_client::Config) {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         macos::configure(config);
         #[cfg(windows)]
         windows::configure(config);

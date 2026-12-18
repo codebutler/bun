@@ -15,7 +15,7 @@ use crate::watcher_trace as WatcherTrace;
 // Android: same kernel inotify ABI as glibc/musl Linux, so list both.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use crate::inotify_watcher as platform;
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 use crate::kevent_watcher as platform;
 #[cfg(windows)]
 use crate::windows_watcher as platform;
@@ -31,9 +31,9 @@ bun_core::define_scoped_log!(log, watcher, visible);
 
 pub const MAX_COUNT: usize = 128;
 
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 pub const REQUIRES_FILE_DESCRIPTORS: bool = true;
-#[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+#[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
 pub const REQUIRES_FILE_DESCRIPTORS: bool = false;
 
 /// True if events match watch items by path, so an item keeps working after its file is deleted
@@ -44,9 +44,9 @@ pub const WATCHES_BY_PATH: bool = cfg!(windows);
 /// Darwin has O_EVTONLY (no read/write access requested); FreeBSD has no
 /// equivalent, so the watch fd is a plain O_RDONLY. `O_CLOEXEC` keeps the fd
 /// out of the image that `--watch` and `--hot` `execve` into on reload.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub const WATCH_OPEN_FLAGS: i32 = libc::O_EVTONLY | bun_sys::O::CLOEXEC;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 pub const WATCH_OPEN_FLAGS: i32 = bun_sys::O::RDONLY | bun_sys::O::CLOEXEC;
 
 pub type Event = WatchEvent;
@@ -247,7 +247,7 @@ impl Watcher {
             // carries its old `udata` (= pre-swap index). Rewrite it so subsequent kevents
             // route to the right module; EV_ADD on an existing (ident, filter) replaces in
             // place. See #29524.
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             if let Some(Some(moved)) = watchlist.items_file().get(item as usize) {
                 self.add_file_descriptor_to_kqueue_without_checks(moved, item as usize);
             }
@@ -269,7 +269,7 @@ impl Watcher {
     /// skip-if-registered guard here silently reintroduces #29524.
     ///
     /// Does not propagate kevent registration errors.
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     fn add_file_descriptor_to_kqueue_without_checks(&self, file: &File, watchlist_id: usize) {
         use libc::{EV_ADD, EV_CLEAR, EV_ENABLE, EVFILT_VNODE, kevent as KEvent};
         use libc::{NOTE_DELETE, NOTE_RENAME, NOTE_WRITE};
@@ -319,7 +319,7 @@ impl Watcher {
             }
         }
 
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         if let Some(file) = &file {
             self.add_file_descriptor_to_kqueue_without_checks(file, watchlist.len());
         }
@@ -368,7 +368,7 @@ impl Watcher {
         let parent_hash =
             Self::get_hash(bun_paths::fs::PathName::init(file_path).dir_with_trailing_slash());
 
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         self.add_file_descriptor_to_kqueue_without_checks(&dir, watchlist.len());
         #[cfg(any(target_os = "linux", target_os = "android"))]
         let eventlist_index = {
@@ -512,14 +512,14 @@ impl Watcher {
         }
 
         // Only open fd if we might need it
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         let file = {
             match File::open(&bun_paths::Path::from(file_path), WATCH_OPEN_FLAGS, 0) {
                 Ok(opened) => Some(opened),
                 Err(_) => return false,
             }
         };
-        #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+        #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
         let file = None;
 
         self.add_file(file, file_path, hash).is_ok()

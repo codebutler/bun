@@ -7,7 +7,7 @@ use bun_core::strings;
 use bun_event_loop::ConcurrentTask::ConcurrentTask;
 use bun_event_loop::{BoxedTask, TaskTag, task_tag};
 use bun_io::KeepAlive;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 use bun_jsc::SysErrorJsc as _;
 use bun_jsc::bindgen::{JsHeap, JsScope};
 use bun_jsc::bun_string_jsc;
@@ -128,12 +128,12 @@ impl FSWatchTask {
             let emitted = match event {
                 Event::Rename(file_path) => self.ctx.emit::<{ EventType::Rename }>(file_path),
                 Event::Change(file_path) => self.ctx.emit::<{ EventType::Change }>(file_path),
-                #[cfg(not(target_os = "macos"))]
+                #[cfg(not(target_vendor = "apple"))]
                 Event::Error { err, close } => {
                     self.ctx.emit_error(err, *close);
                     Ok(())
                 }
-                #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+                #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
                 Event::NoFilename(event_type) => {
                     self.ctx.emit_null_filename(*event_type);
                     Ok(())
@@ -210,14 +210,14 @@ impl WatchEventKind {
 pub(crate) enum Event {
     Rename(Box<[u8]>),
     Change(Box<[u8]>),
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     Error {
         err: bun_sys::Error,
         close: bool,
     },
     /// An event with no filename, surfaced to JS with `null`, matching node:
     /// `Change` when the OS event queue overflowed and changes were lost.
-    #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+    #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
     NoFilename(WatchEventKind),
     /// Deleting the watched directory ends the watch, as in libuv 1.53: https://github.com/libuv/libuv/pull/5013
     #[cfg(windows)]
@@ -289,7 +289,7 @@ impl FSWatcher {
         this.append_event(event);
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     pub(crate) fn on_pathless_event(ctx: *mut c_void, event: Event) {
         Self::from_ctx(&ctx).append_event(event);
     }
@@ -521,7 +521,7 @@ impl FSWatcher {
 
     /// R-2: see `emit_abort` — `&self` + `Cell` so the trailing `close()`
     /// observes a re-entrant `watcher.close()` from inside the listener.
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     pub(crate) fn emit_error(&self, err: &bun_sys::Error, close: bool) {
         if self.closed.get() {
             return;
@@ -552,7 +552,7 @@ impl FSWatcher {
         }
     }
 
-    #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+    #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
     pub(crate) fn emit_with_filename<const EVENT_TYPE: EventType>(&self, file_name: JSValue) {
         let Some(js_this) = self.js_this.try_get() else {
             return;
@@ -564,7 +564,7 @@ impl FSWatcher {
     }
 
     /// `Event::NoFilename`: deliver `(event, null)` regardless of encoding.
-    #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+    #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
     fn emit_null_filename(&self, event_type: WatchEventKind) {
         match event_type {
             WatchEventKind::Rename => {

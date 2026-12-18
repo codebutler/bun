@@ -12,11 +12,11 @@ pub mod system_timer;
 
 pub use crate::generated_perf_trace_events::PerfEvent;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub(crate) type EnabledImpl = Darwin;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub(crate) type EnabledImpl = Linux;
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+#[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "android")))]
 pub(crate) type EnabledImpl = Disabled;
 
 pub enum Ctx {
@@ -53,7 +53,7 @@ impl Drop for Ctx {
 static IS_ENABLED_ONCE: Once = Once::new();
 static IS_ENABLED: AtomicBool = AtomicBool::new(false);
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn is_enabled_on_mac_os_once() {
     if bun_core::env_var::DYLD_ROOT_PATH.platform_get().is_some()
         || bun_core::env_var::feature_flag::BUN_INSTRUMENTS
@@ -75,7 +75,7 @@ fn is_enabled_on_linux_once() {
 }
 
 fn is_enabled_once() {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         is_enabled_on_mac_os_once();
         if Darwin::get().is_none() {
@@ -109,7 +109,7 @@ pub fn trace(event: PerfEvent) -> Ctx {
         return Ctx::Disabled(Disabled);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         return match Darwin::get() {
             Some(log) => Ctx::Enabled(Darwin::init(log, event as i32)),
@@ -120,17 +120,17 @@ pub fn trace(event: PerfEvent) -> Ctx {
     {
         return Ctx::Enabled(Linux::init(event));
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "android")))]
     {
         let _ = event;
         return Ctx::Disabled(Disabled);
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub use darwin_impl::Darwin;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod darwin_impl {
     use super::*;
     use bun_sys::darwin::OSLog;

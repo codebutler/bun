@@ -1,4 +1,4 @@
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_vendor = "apple", windows))]
 use core::ffi::c_int;
 
 // `Fd` (the packed handle struct + pure-data accessors) is canonical in
@@ -109,7 +109,7 @@ impl FdExt for Fd {
                     _ => None,
                 }
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 debug_assert!(self.native() >= 0);
                 match sys::get_errno(close_nocancel(self.native())) {
@@ -227,7 +227,7 @@ impl FdExt for Fd {
 // ──────────────────────────────────────────────────────────────────────────
 // Platform helpers.
 // ──────────────────────────────────────────────────────────────────────────
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 unsafe extern "C" {
     // Darwin libc: close that doesn't get interrupted by pthread cancellation.
     // By-value `c_int` only; bad fd → `EBADF`, no UB.

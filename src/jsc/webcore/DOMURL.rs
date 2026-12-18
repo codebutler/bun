@@ -888,7 +888,7 @@ pub(crate) fn file_url_to_path<'a>(
         return Err(heap.error_with_code(ErrorCode::ERR_INVALID_URL_SCHEME, message));
     }
     if !cfg!(windows) && url.host().len > 0 && !url.host().eq_ascii(b"localhost") {
-        let platform = if cfg!(target_os = "macos") {
+        let platform = if cfg!(target_vendor = "apple") {
             "darwin"
         } else {
             "linux"

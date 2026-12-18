@@ -6,7 +6,7 @@ pub const X86_64_BREAKPOINT: u8 = 0xcc;
 
 pub const TRAP_OF_REMOVED_CODE: &[u8] = if cfg!(target_arch = "aarch64") {
     &AARCH64_TRAP
-} else if cfg!(target_os = "macos") {
+} else if cfg!(target_vendor = "apple") {
     &[X86_64_BREAKPOINT]
 } else {
     &[X86_64_TRAP]

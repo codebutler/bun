@@ -118,7 +118,7 @@ mod dirent;
 /// On a buffer of at least 1024 bytes the kernel reports EOF in the last 4
 /// bytes; this wrapper zeroes them before each attempt so the caller can
 /// trust the flag even after a retry.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn getdirentries64(fd: Fd, buf: &mut [MaybeUninit<u8>], basep: &mut i64) -> Maybe<usize> {
     unsafe extern "C" {
         fn __getdirentries64(
@@ -147,7 +147,7 @@ fn getdirentries64(fd: Fd, buf: &mut [MaybeUninit<u8>], basep: &mut i64) -> Mayb
 }
 
 pub mod dir_iterator {
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     use super::Error;
     #[cfg(windows)]
     use super::WindowsFileAttributes;
@@ -300,7 +300,7 @@ pub mod dir_iterator {
             // DT_WHT (14) — Darwin/FreeBSD union-mount whiteout. The `libc`
             // crate omits this constant on both Apple and FreeBSD targets;
             // literal matches <sys/dirent.h>.
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             14 /* DT_WHT */ => EntryKind::Whiteout,
             // DT_UNKNOWN: some filesystems (bind mounts, FUSE, NFS) don't
             // provide d_type. Callers should lstatat() to resolve when needed.
@@ -393,7 +393,7 @@ pub mod dir_iterator {
     }
 
     // ── macOS ────────────────────────────────────────────────────────────
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     struct State {
         buf: AlignedBuf,
         seek: i64,
@@ -401,7 +401,7 @@ pub mod dir_iterator {
         end_index: usize,
         received_eof: bool,
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     impl State {
         #[inline]
         fn new() -> State {
@@ -969,11 +969,11 @@ pub enum RenameMode {
 impl RenameMode {
     /// The `renameat2(2)` / `renameatx_np` flag.
     #[inline]
-    #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
     fn int(self) -> u32 {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let (exchange, no_replace) = (2, 4); // <sys/stdio.h>: RENAME_SWAP, RENAME_EXCL
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         let (exchange, no_replace) = (libc::RENAME_EXCHANGE as u32, libc::RENAME_NOREPLACE as u32);
         match self {
             RenameMode::Normal => 0,
@@ -1059,7 +1059,7 @@ pub mod O {
     pub const ACCMODE: i32 = 3;
     // Darwin-only: fail with ELOOP if *any* path component is a symlink, not
     // just the final one like O_NOFOLLOW.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub const NOFOLLOW_ANY: i32 = libc::O_NOFOLLOW_ANY;
 }
 // ──────────────────────────────────────────────────────────────────────────
@@ -1170,7 +1170,7 @@ impl Tag {
     pub const write: Tag = Tag(48);
     pub(crate) const getcwd: Tag = Tag(49);
     pub const chdir: Tag = Tag(51);
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(crate) const fcopyfile: Tag = Tag(52);
     pub const recv: Tag = Tag(53);
     pub const send: Tag = Tag(54);
@@ -1400,7 +1400,7 @@ mod safe_libc {
     // competing definition) with the canonical signature.
     #[allow(suspicious_runtime_symbol_definitions)]
     unsafe extern "C" {
-        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
         pub(crate) safe fn close(fd: c_int) -> c_int;
         pub(crate) safe fn dup2(old: c_int, new: c_int) -> c_int;
         pub(crate) safe fn isatty(fd: c_int) -> c_int;
@@ -1430,7 +1430,7 @@ mod safe_libc {
         ) -> c_int;
         // BSD/Linux event-queue / notification syscalls — all by-value scalars;
         // bad args → errno (`EINVAL`/`EMFILE`/…), never UB.
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         pub(crate) safe fn kqueue() -> c_int;
         #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
         pub(crate) safe fn eventfd(initval: libc::c_uint, flags: c_int) -> c_int;
@@ -1485,7 +1485,7 @@ mod safe_libc {
             to_dir: c_int,
             to: CStrRef<'_>,
         ) -> c_int;
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         pub(crate) safe fn renameatx_np(
             from_dir: c_int,
             from: CStrRef<'_>,
@@ -1503,9 +1503,9 @@ mod safe_libc {
         ) -> c_int;
         pub(crate) safe fn symlink(target: CStrRef<'_>, link: CStrRef<'_>) -> c_int;
         pub(crate) safe fn symlinkat(target: CStrRef<'_>, dir: c_int, link: CStrRef<'_>) -> c_int;
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         pub(crate) safe fn clonefile(src: CStrRef<'_>, dest: CStrRef<'_>, flags: u32) -> c_int;
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         pub(crate) safe fn clonefileat(
             src_dir: c_int,
             src: CStrRef<'_>,
@@ -1521,7 +1521,7 @@ mod safe_libc {
             mode: libc::mode_t,
             flags: c_int,
         ) -> c_int;
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         pub(crate) safe fn lchmod(path: CStrRef<'_>, mode: libc::mode_t) -> c_int;
         pub(crate) safe fn chown(path: CStrRef<'_>, uid: libc::uid_t, gid: libc::gid_t) -> c_int;
         pub(crate) safe fn lchown(path: CStrRef<'_>, uid: libc::uid_t, gid: libc::gid_t) -> c_int;
@@ -1558,7 +1558,7 @@ mod safe_libc {
 // — the plain libc symbols are pthread cancellation points; a cancelled thread
 // torn down mid-syscall leaks fds / corrupts state. Bun always uses the
 // non-cancellable variants on macOS (`bun.darwin.nocancel`).
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod nocancel {
     use core::ffi::c_int;
     unsafe extern "C" {
@@ -1649,12 +1649,12 @@ mod posix_impl {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     #[inline]
     fn sys_openat(d: i32, p: &ZStr, f: i32, m: libc::c_uint) -> i32 {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // SAFETY: `p` is NUL-terminated.
             unsafe { super::nocancel::openat(d, p.as_ptr(), f, m) }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         {
             // SAFETY: `p` is NUL-terminated.
             unsafe { libc::openat(d, p.as_ptr(), f, m) }
@@ -1663,12 +1663,12 @@ mod posix_impl {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     #[inline]
     fn sys_read(fd: i32, buf: &mut [MaybeUninit<u8>]) -> isize {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // SAFETY: `buf` is writable for `buf.len()` bytes.
             unsafe { super::nocancel::read(fd, buf.as_mut_ptr().cast(), buf.len()) }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         {
             // SAFETY: `buf` is writable for `buf.len()` bytes.
             unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) }
@@ -1677,12 +1677,12 @@ mod posix_impl {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     #[inline]
     fn sys_write(fd: i32, buf: &[u8]) -> isize {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // SAFETY: `buf` is readable for `buf.len()` bytes.
             unsafe { super::nocancel::write(fd, buf.as_ptr().cast(), buf.len()) }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         {
             // SAFETY: `buf` is readable for `buf.len()` bytes.
             unsafe { libc::write(fd, buf.as_ptr().cast(), buf.len()) }
@@ -1691,12 +1691,12 @@ mod posix_impl {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     #[inline]
     fn sys_pread(fd: i32, buf: &mut [MaybeUninit<u8>], off: i64) -> isize {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // SAFETY: `buf` is writable for `buf.len()` bytes.
             unsafe { super::nocancel::pread(fd, buf.as_mut_ptr().cast(), buf.len(), off) }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         {
             // SAFETY: `buf` is writable for `buf.len()` bytes.
             unsafe { libc::pread(fd, buf.as_mut_ptr().cast(), buf.len(), off) }
@@ -1705,12 +1705,12 @@ mod posix_impl {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     #[inline]
     fn sys_pwrite(fd: i32, buf: &[u8], off: i64) -> isize {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // SAFETY: `buf` is readable for `buf.len()` bytes.
             unsafe { super::nocancel::pwrite(fd, buf.as_ptr().cast(), buf.len(), off) }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         {
             // SAFETY: `buf` is readable for `buf.len()` bytes.
             unsafe { libc::pwrite(fd, buf.as_ptr().cast(), buf.len(), off) }
@@ -1718,7 +1718,7 @@ mod posix_impl {
     }
     #[inline]
     fn sys_recv(fd: i32, buf: &mut [MaybeUninit<u8>], flags: i32) -> isize {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // SAFETY: `buf` is writable for `buf.len()` bytes, and the address is not asked for.
             unsafe {
@@ -1732,7 +1732,7 @@ mod posix_impl {
                 )
             }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         {
             // SAFETY: `buf` is writable for `buf.len()` bytes.
             unsafe { libc::recv(fd, buf.as_mut_ptr().cast(), buf.len(), flags) }
@@ -1741,12 +1741,12 @@ mod posix_impl {
     #[inline]
     fn sys_send(fd: i32, buf: &[u8], flags: i32) -> isize {
         let (ptr, len) = (buf.as_ptr().cast(), buf.len());
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // SAFETY: `buf` is readable for `buf.len()` bytes, and no address is given.
             unsafe { super::nocancel::sendto(fd, ptr, len, flags, core::ptr::null(), 0) }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         {
             // SAFETY: `buf` is readable for `buf.len()` bytes.
             unsafe { libc::send(fd, ptr, len, flags) }
@@ -1904,9 +1904,9 @@ mod posix_impl {
         }
         #[cfg(not(any(target_os = "linux", target_os = "android")))]
         {
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             let rc = super::nocancel::close(fd.native());
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(target_vendor = "apple"))]
             let rc = safe_libc::close(fd.native());
             if rc < 0 && last_errno() == libc::EBADF {
                 return Err(Error::from_code_int(libc::EBADF, Tag::close).with_fd(fd));
@@ -2383,7 +2383,7 @@ mod posix_impl {
             );
             return Ok(());
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             check_p!(
                 safe_libc::renameatx_np(
@@ -2398,7 +2398,7 @@ mod posix_impl {
             );
             return Ok(());
         }
-        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
         {
             if mode != RenameMode::Normal {
                 return Err(
@@ -2513,7 +2513,7 @@ mod posix_impl {
                 // SAFETY: `filled` passes `size` writable bytes, or null and 0.
                 unsafe { libc::flistxattr(fd, list.cast(), size) }
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 // SAFETY: `filled` passes `size` writable bytes, or null and 0.
                 unsafe { libc::flistxattr(fd, list.cast(), size, 0) }
@@ -2557,7 +2557,7 @@ mod posix_impl {
                     // SAFETY: `name` ends with a NUL. `filled` passes `size` writable bytes, or null and 0.
                     unsafe { libc::fgetxattr(fd, name, value, size) }
                 }
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 {
                     // SAFETY: `name` ends with a NUL. `filled` passes `size` writable bytes, or null and 0.
                     unsafe { libc::fgetxattr(fd, name, value, size, 0, 0) }
@@ -2750,7 +2750,7 @@ mod posix_impl {
     }
     /// `lchmod` is BSD/Darwin-only; Linux: `fchmodat(.., AT_SYMLINK_NOFOLLOW)`.
     pub fn lchmod(path: &ZStr, mode: Mode) -> Maybe<()> {
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         {
             check_p!(
                 safe_libc::lchmod(path.into(), mode as libc::mode_t),
@@ -2759,7 +2759,7 @@ mod posix_impl {
             );
             Ok(())
         }
-        #[cfg(not(any(target_os = "macos", target_os = "freebsd")))]
+        #[cfg(not(any(target_vendor = "apple", target_os = "freebsd")))]
         {
             // glibc/musl `fchmodat(.., AT_SYMLINK_NOFOLLOW)` try `fchmodat2(2)` too.
             #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -2909,12 +2909,12 @@ mod posix_impl {
     /// `realpath` — `realpath$DARWIN_EXTSN` on macOS for proper symlink resolution
     /// Writes into `buf` and returns the written slice.
     pub fn realpath<'a>(path: &ZStr, buf: &'a mut bun_core::PathBuffer) -> Maybe<&'a [u8]> {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         unsafe extern "C" {
             #[link_name = "realpath$DARWIN_EXTSN"]
             fn _realpath(path: *const i8, resolved: *mut i8) -> *mut i8;
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         use libc::realpath as _realpath;
         // SAFETY: `path` is NUL-terminated (`ZStr`); `buf` is a `PathBuffer`
         // (>= PATH_MAX bytes) which `realpath` requires for the resolved path.
@@ -2928,7 +2928,7 @@ mod posix_impl {
         Ok(&buf.0[..len])
     }
     /// The canonical path of `path`, as `open` followed by `get_fd_path` reports it, but normally in one system call that opens nothing.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub fn get_full_path<'a>(
         path: &ZStr,
         out: &'a mut bun_core::PathBuffer,
@@ -2954,7 +2954,7 @@ mod posix_impl {
         get_fd_path(file.fd(), out).map_err(|err| err.with_path(path.as_bytes()))
     }
     /// Copies `ATTR_CMN_FULLPATH` and its NUL into `out`, and returns the length without the NUL.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn get_full_path_attribute(path: &ZStr, out: &mut bun_core::PathBuffer) -> Maybe<usize> {
         #[repr(C)]
         struct Reply {
@@ -3141,9 +3141,9 @@ mod posix_impl {
     }
     pub(crate) const MSG_DONTWAIT: i32 = libc::MSG_DONTWAIT;
     /// XNU's `sosend` only honours `MSG_NBIO` (private, 0x20000) for "don't wait for buffer space"; `MSG_DONTWAIT` alone still blocks there.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     const MSG_NBIO: i32 = 0x20000;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     const MSG_NBIO: i32 = 0;
     pub(crate) const SEND_FLAGS_NONBLOCK: i32 = libc::MSG_DONTWAIT | MSG_NBIO | libc::MSG_NOSIGNAL;
     /// `fcntl(F_GETFD)` then OR in `FD_CLOEXEC`.
@@ -3243,7 +3243,7 @@ mod posix_impl {
             }
             // Darwin: SO_NOSIGPIPE on both fds — unless `for_shell`, in which
             // case bump RCVBUF/SNDBUF instead.
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 let setsockopt = |end: &crate::CloseOnDrop, name, value| {
                     net::setsockopt_int(end.fd(), libc::SOL_SOCKET, name, value)
@@ -3277,7 +3277,7 @@ mod posix_impl {
     }
 
     // ── macOS clonefile / copyfile ──
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     mod darwin_copy {
         use super::*;
         unsafe extern "C" {
@@ -3314,7 +3314,7 @@ mod posix_impl {
             Ok(())
         }
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub use darwin_copy::{
         clonefile_ as clonefile, clonefileat_ as clonefileat, fcopyfile_ as fcopyfile,
     };
@@ -3901,9 +3901,9 @@ use linux_syscall as vectored;
 #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
 mod vectored {
     use super::{Fd, IoVec, IoVecMut, clamp_count, last_errno};
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     use crate::nocancel as c;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     use libc as c;
 
     fn retry(mut call: impl FnMut() -> isize) -> Result<usize, i32> {
@@ -4001,12 +4001,12 @@ pub use windows::fs::StatFS;
 /// unsuffixed `statfs` already writes the 64-bit-inode layout).
 #[cfg(unix)]
 pub fn statfs(path: &ZStr) -> Maybe<StatFS> {
-    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    #[cfg(all(target_vendor = "apple", target_arch = "x86_64"))]
     unsafe extern "C" {
         #[link_name = "statfs64"]
         fn _statfs(path: *const core::ffi::c_char, buf: *mut libc::statfs) -> core::ffi::c_int;
     }
-    #[cfg(not(all(target_os = "macos", target_arch = "x86_64")))]
+    #[cfg(not(all(target_vendor = "apple", target_arch = "x86_64")))]
     use libc::statfs as _statfs;
     loop {
         let mut st: StatFS = bun_core::ffi::zeroed();
@@ -4068,7 +4068,7 @@ pub fn thread_cpu_usage() -> Option<[u64; 2]> {
         let usage = windows::process_info::thread_cpu_usage().ok()?;
         [usage.user, usage.system]
     };
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     let usage = {
         let mut info = core::mem::MaybeUninit::<libc::thread_basic_info>::uninit();
         let mut count = libc::THREAD_BASIC_INFO_COUNT;
@@ -4084,7 +4084,7 @@ pub fn thread_cpu_usage() -> Option<[u64; 2]> {
         [info.user_time, info.system_time]
             .map(|it| it.seconds as u64 * 1_000_000 + it.microseconds as u64)
     };
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(target_vendor = "apple")))]
     let usage = {
         // Not in `libc` for every target. It is the same on Linux and FreeBSD.
         const RUSAGE_THREAD: core::ffi::c_int = 1;
@@ -4190,9 +4190,9 @@ pub mod c {
     pub use super::safe_libc::posix_fadvise;
     #[cfg(unix)]
     pub use super::safe_libc::{fchmod, getrusage};
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     use core::ffi::c_int;
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     use core::ffi::c_void;
     // These take no args and read kernel
     // process state — no preconditions, never fail. Declared locally as
@@ -4205,7 +4205,7 @@ pub mod c {
         pub safe fn getgid() -> libc::gid_t;
     }
     #[cfg(any(
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "freebsd",
         target_os = "dragonfly",
@@ -4226,7 +4226,7 @@ pub mod c {
     // `@cImport` of system headers. The `libc` crate already binds all of
     // these; re-export so callers (`node_os.rs`, `node_fs.rs`, …) keep a
     // single `bun_sys::c::*` import path matching the `bun.c` namespacing.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub use libc::{
         COPYFILE_ACL,
         COPYFILE_DATA,
@@ -4259,13 +4259,13 @@ pub mod c {
     /// Safe rc-returning `clonefile(2)` — callers that want their own
     /// `sys::Tag` / path boxing (`errno_sys_p`) take the raw `c_int` instead
     /// of the `Maybe<()>`-shaped [`super::clonefile`].
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[inline]
     pub fn clonefile_rc(src: &bun_core::ZStr, dst: &bun_core::ZStr, flags: u32) -> c_int {
         super::safe_libc::clonefile(src.into(), dst.into(), flags)
     }
     /// Safe rc-returning `copyfile(3)` with a null state handle.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[inline]
     pub fn copyfile_rc(
         src: &bun_core::ZStr,
@@ -4277,7 +4277,7 @@ pub mod c {
         unsafe { libc::copyfile(src.as_ptr(), dst.as_ptr(), core::ptr::null_mut(), flags) }
     }
     /// Repeats the first `N` bytes of `buf` in the rest of it.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub fn memset_pattern<const N: usize>(buf: &mut [u8]) {
         let fill = const {
             match N {
@@ -4299,13 +4299,13 @@ pub mod c {
     }
     /// `PROCESSOR_CPU_LOAD_INFO_COUNT` — sizeof(processor_cpu_load_info)/sizeof(natural_t).
     /// Not bound by `libc`; <mach/processor_info.h>.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub const PROCESSOR_CPU_LOAD_INFO_COUNT: u32 =
         (core::mem::size_of::<libc::processor_cpu_load_info>()
             / core::mem::size_of::<libc::natural_t>()) as u32;
     /// `<sys/sysctl.h> struct loadavg` — used by `os.loadavg()` via
     /// `vm.loadavg` sysctl. Not bound by `libc`.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[repr(C)]
     #[derive(Clone, Copy)]
     #[allow(non_camel_case_types)]
@@ -4313,14 +4313,14 @@ pub mod c {
         pub ldavg: [u32; 3],
         pub fscale: core::ffi::c_long,
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     bun_core::impl_any_bit_pattern!(struct_loadavg);
 
     // ── <mach/mach_init.h> / <mach-o/dyld.h> — declared directly because the
     // `libc` crate has deprecated these in favour of the `mach2` crate. We
     // bind the C symbols ourselves so the workspace
     // stays free of an extra dependency and of deprecation noise.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     unsafe extern "C" {
         /// `extern mach_port_t mach_task_self_` — the task's send right,
         /// cached by libsystem at startup. `mach_task_self()` in C is a macro
@@ -4339,14 +4339,14 @@ pub mod c {
         safe fn dyld_get_image_header_raw(image_index: u32) -> *const core::ffi::c_void;
     }
     /// `mach_task_self()` — C macro `#define mach_task_self() mach_task_self_`.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[inline]
     pub fn mach_task_self() -> libc::mach_port_t {
         mach_task_self_
     }
     /// `_dyld_get_image_header(i)` — on 64-bit Darwin every loaded image is
     /// 64-bit, so present it as `*const mach_header_64`.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[inline]
     pub fn _dyld_get_image_header(image_index: u32) -> *const super::macho::mach_header_64 {
         dyld_get_image_header_raw(image_index).cast()
@@ -4369,7 +4369,7 @@ pub mod c {
     // ── Darwin libproc — process introspection (`<libproc.h>`). ──
     /// `struct proc_bsdinfo` (PROC_PIDTBSDINFO flavour). Fields match the SDK
     /// header; only `pbi_ppid` is currently consumed.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[repr(C)]
     pub struct struct_proc_bsdinfo {
         pub pbi_flags: u32,
@@ -4395,11 +4395,11 @@ pub mod c {
         pub pbi_start_tvsec: u64,
         pub pbi_start_tvusec: u64,
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     bun_core::impl_zeroable!(struct_proc_bsdinfo);
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub const PROC_PIDTBSDINFO: c_int = 3;
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     unsafe extern "C" {
         /// `proc_pidinfo(pid, flavor, arg, buffer, buffersize)` — bytes written or ≤0.
         pub fn proc_pidinfo(
@@ -4713,7 +4713,7 @@ pub mod linux {
 }
 
 // ── `bun.darwin` — Darwin-only platform surface. ──
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub mod darwin {
     use core::ffi::{c_char, c_int, c_void};
     use core::sync::atomic::AtomicU32;
@@ -4900,7 +4900,7 @@ pub mod darwin {
         }
     }
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 pub mod darwin {}
 
 // ── Mach-O header parsing (subset). ──────────────────────────────────────
@@ -5045,14 +5045,14 @@ pub mod macho {
             .then(|| address.wrapping_sub(code_start))
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     unsafe extern "C" {
         /// Not always dyld's image 0: the libraries of `DYLD_INSERT_LIBRARIES` come in front.
         #[link_name = "_mh_execute_header"]
         pub safe static MAIN_EXECUTABLE_HEADER: mach_header_64;
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub fn main_executable_load_commands() -> &'static [u8] {
         let header = &raw const MAIN_EXECUTABLE_HEADER;
         let size = MAIN_EXECUTABLE_HEADER.sizeofcmds;
@@ -6223,7 +6223,7 @@ pub fn preallocate_file(
 }
 
 /// `kqueue()` — BSD kernel event queue (Darwin/FreeBSD only).
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 pub fn kqueue() -> Maybe<Fd> {
     let rc = safe_libc::kqueue();
     if rc < 0 {
@@ -6239,7 +6239,7 @@ pub fn kqueue() -> Maybe<Fd> {
 /// Whoever waits on `fd` gets the `udata` of each change back and may dereference it. It must be
 /// what they expect for as long as the change is registered, and until they are done with the
 /// events that they had fetched by then.
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 pub unsafe fn kevent(
     fd: Fd,
     changelist: &[libc::kevent],
@@ -6268,7 +6268,7 @@ pub unsafe fn kevent(
 }
 
 /// [`kevent`] with no changes.
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 pub fn kevent_wait(
     fd: Fd,
     eventlist: &mut [libc::kevent],
@@ -6341,7 +6341,7 @@ fn get_fd_path_freebsd_linuxulator<'a>(
 }
 
 /// The temporary directory of this user, whatever `$TMPDIR` says. `None` unless only the user can open it.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub fn darwin_user_temp_dir(out: &mut bun_paths::PathBuffer) -> Option<&[u8]> {
     // SAFETY: it writes `out.len()` bytes at most.
     let len_with_nul = unsafe {
@@ -6381,7 +6381,7 @@ pub fn get_fd_path<'a>(fd: Fd, out: &'a mut bun_paths::PathBuffer) -> Maybe<&'a 
             }
         }
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         const { assert!(bun_paths::MAX_PATH_BYTES >= libc::MAXPATHLEN as usize) };
         out.0.fill(0);
@@ -6436,7 +6436,7 @@ pub fn get_fd_path<'a>(fd: Fd, out: &'a mut bun_paths::PathBuffer) -> Maybe<&'a 
     #[cfg(not(any(
         target_os = "linux",
         target_os = "android",
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "freebsd",
         windows
     )))]
@@ -6605,7 +6605,7 @@ pub mod posix {
     pub use bun_errno::posix::*;
     use core::ffi::c_int;
     #[cfg(any(
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "freebsd",
         target_os = "dragonfly",
@@ -6620,7 +6620,7 @@ pub mod posix {
     /// `hw.cpufrequency`, `kern.boottime`, …). Hides the `*mut c_void` /
     /// `&mut len` dance.
     #[cfg(any(
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "freebsd",
         target_os = "dragonfly",
@@ -6656,7 +6656,7 @@ pub mod posix {
     /// updated for string MIBs whose output fits — callers reading strings
     /// should still scan for NUL).
     #[cfg(any(
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "freebsd",
         target_os = "dragonfly",
@@ -6797,9 +6797,9 @@ pub mod posix {
     ) -> core::result::Result<c_int, super::Error> {
         loop {
             // SAFETY: the kernel reads and writes `fds.len()` entries.
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             let rc = unsafe { super::nocancel::poll(fds.as_mut_ptr(), fds.len() as _, timeout_ms) };
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(target_vendor = "apple"))]
             let rc = bun_core::poll_once(fds, timeout_ms);
             if rc < 0 {
                 let e = super::last_errno();
@@ -6996,7 +6996,7 @@ pub mod net {
     #[repr(C)]
     #[derive(Copy, Clone)]
     pub struct sockaddr_in {
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         pub len: u8,
         pub family: sa_family_t,
         pub port: in_port_t,
@@ -7005,7 +7005,7 @@ pub mod net {
     }
     impl sockaddr_in {
         pub const ZEROED: Self = Self {
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             len: core::mem::size_of::<Self>() as u8,
             family: 0,
             port: 0,
@@ -7017,7 +7017,7 @@ pub mod net {
     #[repr(C)]
     #[derive(Copy, Clone)]
     pub struct sockaddr_in6 {
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         pub len: u8,
         pub family: sa_family_t,
         pub port: in_port_t,
@@ -7027,7 +7027,7 @@ pub mod net {
     }
     impl sockaddr_in6 {
         pub const ZEROED: Self = Self {
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             len: core::mem::size_of::<Self>() as u8,
             family: 0,
             port: 0,
@@ -7197,10 +7197,10 @@ pub mod net {
     impl Socket {
         #[cfg(unix)]
         pub fn new(family: c_int, kind: c_int) -> Maybe<Self> {
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(target_vendor = "apple"))]
             let kind = kind | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK;
             let this = Self(crate::move_above_stdio(socket(family, kind)?));
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 crate::fcntl(this.0, crate::Fcntl::SetFd, libc::FD_CLOEXEC as isize)?;
                 crate::fcntl(this.0, crate::Fcntl::SetFl, libc::O_NONBLOCK as isize)?;
@@ -7236,7 +7236,7 @@ pub mod net {
             // SAFETY: `self` owns it. A preloaded library that saw `socket` has to see this too.
             #[cfg(any(target_os = "linux", target_os = "android"))]
             let _ = unsafe { libc::close(self.0.native()) };
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             let _ = crate::close(self.0);
             // SAFETY: `self` owns it.
             #[cfg(windows)]
@@ -7432,7 +7432,7 @@ pub mod net {
                     (c_int::from(family) == libc::AF_PACKET)
                         .then(|| &bytes[offset_of!(libc::sockaddr_ll, sll_addr)..])
                 }
-                #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+                #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
                 {
                     use libc::sockaddr_dl;
                     let family = *bytes.get(offset_of!(sockaddr_dl, sdl_family))?;
@@ -7466,7 +7466,7 @@ pub mod net {
                 _ => size_of::<sockaddr>(),
             };
             // SAFETY: every sockaddr starts with `sa_len`. A netmask can be shorter than the struct of its family.
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             let len = usize::from(unsafe { (*addr).sa_len });
             // SAFETY: `getifaddrs` initialized `len` bytes at `addr`.
             Some(unsafe { core::slice::from_raw_parts(addr.cast::<u8>(), len) })
@@ -7481,7 +7481,7 @@ pub mod elf {
 
     /// Result of [`find_loaded_module`]: the loaded ELF object whose `PT_LOAD`
     /// segment spans a given address.
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_vendor = "apple")))]
     pub struct LoadedModule {
         /// `dlpi_addr` — link-map base address (subtract from the lookup address
         /// to get an image-relative offset).
@@ -7496,7 +7496,7 @@ pub mod elf {
         pub program_header_count: usize,
     }
 
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_vendor = "apple")))]
     impl LoadedModule {
         /// Empty for the main program.
         ///
@@ -7515,7 +7515,7 @@ pub mod elf {
     /// Walk loaded ELF objects via `dl_iterate_phdr`, returning the one whose
     /// `PT_LOAD` segment contains `address` (matched by address, so it does not
     /// depend on how a libc names or orders the main program).
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_vendor = "apple")))]
     pub fn find_loaded_module(address: usize) -> Option<LoadedModule> {
         use core::ffi::{c_int, c_void};
 
@@ -7575,7 +7575,7 @@ pub mod elf {
     }
 
     /// The object that this code is in, and its program headers.
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_vendor = "apple")))]
     pub fn find_own_module() -> Option<(LoadedModule, &'static [libc::Elf64_Phdr])> {
         static OWN: u8 = 0;
         let own = find_loaded_module((&raw const OWN).addr())?;

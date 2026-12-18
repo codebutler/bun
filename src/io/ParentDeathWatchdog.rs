@@ -32,7 +32,7 @@
 //! watchdog closes both gaps from Bun's side without requiring the shim to
 //! cooperate.
 
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
 use core::ffi::c_int;
 use core::sync::atomic::{AtomicBool, Ordering};
 
@@ -41,7 +41,7 @@ use bun_core::ZStr;
 use bun_core::env_var;
 use bun_core::ffi::getpid;
 use bun_spawn_sys::ffi::kill;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use bun_sys::Fd;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use bun_sys::O;
@@ -49,7 +49,7 @@ use bun_sys::O;
 use bun_sys::linux::{PrctlOp, prctl};
 
 use crate::EventLoopCtx;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use crate::{OwnedFilePoll, Owner, PollTag};
 
 /// Exit code used when the watchdog fires. 128 + SIGHUP, matching the
@@ -127,7 +127,7 @@ pub fn kill_sync_script_tree() {
             let _ = kill(-pgid, libc::SIGKILL);
         }
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     Bun__noOrphans_killTracked();
     // Linux: subreaper-adopted setsid escapees are killed by
     // `kill_subreaper_adoptees()` in `spawnPosix`'s disarm defer (which can
@@ -141,7 +141,7 @@ fn kill_sync_pgroups_and_descendants() {
     kill_descendants();
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 unsafe extern "C" {
     // safe: no args; no preconditions.
     safe fn Bun__noOrphans_killTracked();
@@ -153,7 +153,7 @@ unsafe extern "C" {
 // — `PR_SET_PDEATHSIG` fires on the *thread*'s exit, so defaulting it from a
 // JS Worker would kill children on `worker.terminate()` — is documented there.
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 static EVENT_LOOP_INSTALLED: AtomicBool = AtomicBool::new(false);
 
 /// Called from `main()` before the CLI starts. Checks the env var and enables
@@ -248,11 +248,11 @@ pub fn ensure_kill_on_close_job() {}
 /// event loop's kqueue. Called from `VirtualMachine.init` once the uws loop is
 /// up. macOS-only; no-op elsewhere and on subsequent calls.
 pub fn install_on_event_loop(handle: EventLoopCtx) {
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     {
         let _ = handle;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         let (enabled, original_ppid) = (
             ENABLED.load(Ordering::Relaxed),
@@ -297,7 +297,7 @@ pub fn install_on_event_loop(handle: EventLoopCtx) {
 /// `FilePoll.Owner` dispatch target — invoked from the event loop's
 /// `ParentDeathWatchdog` poll arm. The kqueue `NOTE_EXIT` for our parent
 /// fired.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub fn on_parent_exit() {
     // Global.exit → Bun__onExit → on_process_exit → kill_descendants.
     bun_core::exit(EXIT_CODE as u32);
@@ -505,7 +505,7 @@ fn kill_tree_rooted_at(root: libc::pid_t, expected_ppid_of_root: libc::pid_t) {
 /// doesn't exist or the lookup failed (which the caller treats as "not the
 /// parent we expected").
 fn parent_pid_of(pid: libc::pid_t) -> libc::pid_t {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         // SAFETY: info is fully written by proc_pidinfo on success (rc == size).
         unsafe {
@@ -551,7 +551,7 @@ fn parent_pid_of(pid: libc::pid_t) -> libc::pid_t {
         };
         return bun_core::fmt::parse_decimal::<libc::pid_t>(ppid_str).unwrap_or(0);
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "android")))]
     {
         let _ = pid;
         0
@@ -562,7 +562,7 @@ fn parent_pid_of(pid: libc::pid_t) -> libc::pid_t {
 /// pids written, or null if enumeration failed / is unsupported. May truncate
 /// to `out.len`.
 fn list_child_pids(parent: libc::pid_t, out: &mut [libc::pid_t]) -> Option<usize> {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         // proc_listchildpids returns the *count* of pids written (libproc.c
         // already divides the kernel's byte count by sizeof(int)); buffersize
@@ -584,7 +584,7 @@ fn list_child_pids(parent: libc::pid_t, out: &mut [libc::pid_t]) -> Option<usize
     {
         return list_child_pids_linux(parent, out);
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "android")))]
     {
         let _ = (parent, out);
         None

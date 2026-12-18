@@ -31,8 +31,8 @@ pub fn uses_io_pool() -> bool {
     }
 
     // 4 was the sweet spot on macOS. Didn't check the sweet spot on Windows.
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(any(target_vendor = "apple", windows))]
     return bun_core::get_thread_count() > 3;
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(target_vendor = "apple", windows)))]
     return false;
 }

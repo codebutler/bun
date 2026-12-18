@@ -20,7 +20,7 @@ use bun_jsc::JSGlobalObject;
 use bun_output::{declare_scope, scoped_log};
 use bun_spawn::{self, ProcessHandle, Status};
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use {
     crate::Error,
     bun_core::CStrList,
@@ -40,9 +40,9 @@ pub(crate) struct HostProcess {
 static PID: AtomicI32 = AtomicI32::new(0);
 
 fn unreaped() -> &'static super::Unreaped<HostProcess> {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     return &crate::jsc_hooks::runtime_state().browsers.host;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     unreachable!("only macOS spawns a host");
 }
 
@@ -83,12 +83,12 @@ extern "C" fn Bun__WebViewHost__ensure(
     stdout_inherit: bool,
     stderr_inherit: bool,
 ) -> i32 {
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     {
         let _ = (global, stdout_inherit, stderr_inherit);
         return -1;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         if PID.load(Ordering::Relaxed) != 0 {
             return -1; // C++ already holds the fd
@@ -133,7 +133,7 @@ impl HostProcess {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn spawn(vm: &VirtualMachine, stdout_inherit: bool, stderr_inherit: bool) -> Result<Fd, Error> {
     // Both ends nonblocking — parent uses usockets; child sets O_NONBLOCK
     // again after dup2 (socketpair flags are per-fd, not per-pair).

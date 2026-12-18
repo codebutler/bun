@@ -1,5 +1,5 @@
 //! Calls the exported functions as C++ does: with buffers that are not initialized, and with pointers that it keeps.
-#![cfg(not(any(target_os = "macos", bun_system_icu)))]
+#![cfg(not(any(target_vendor = "apple", bun_system_icu)))]
 
 mod package;
 

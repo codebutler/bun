@@ -2194,7 +2194,7 @@ pub mod ffi {
         unsafe extern "C" {
             #[cfg_attr(
                 any(
-                    target_os = "macos",
+                    target_vendor = "apple",
                     target_os = "ios",
                     target_os = "freebsd",
                     target_os = "dragonfly"
@@ -2207,7 +2207,7 @@ pub mod ffi {
                 all(
                     unix,
                     not(any(
-                        target_os = "macos",
+                        target_vendor = "apple",
                         target_os = "ios",
                         target_os = "freebsd",
                         target_os = "dragonfly",

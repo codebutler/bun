@@ -387,7 +387,7 @@ impl RunCommand {
     /// therefore re-points a stale link on EEXIST instead of trusting it.
     #[cfg(not(windows))]
     pub fn bun_node_dir() -> &'static ZStr {
-        const TMP: &str = if cfg!(target_os = "macos") {
+        const TMP: &str = if cfg!(target_vendor = "apple") {
             "/private/tmp"
         } else if cfg!(target_os = "android") {
             "/data/local/tmp"

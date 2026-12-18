@@ -63,17 +63,17 @@ mod _impl {
                     buf.fill(b);
                     return true;
                 }
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 4 => {
                     bun_sys::c::memset_pattern::<4>(buf);
                     return true;
                 }
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 8 => {
                     bun_sys::c::memset_pattern::<8>(buf);
                     return true;
                 }
-                #[cfg(target_os = "macos")]
+                #[cfg(target_vendor = "apple")]
                 16 => {
                     bun_sys::c::memset_pattern::<16>(buf);
                     return true;

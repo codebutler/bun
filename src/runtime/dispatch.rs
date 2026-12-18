@@ -810,7 +810,7 @@ unsafe fn __bun_run_io(owner: Owner, event: IoEvent) {
         PollTag::MemoryPressure => {
             crate::node::memory_pressure::on_poll(event.flags, event.size_or_offset);
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         PollTag::ParentDeathWatchdog => bun_io::parent_death_watchdog::on_parent_exit(),
 
         #[cfg(not(windows))]
@@ -830,7 +830,7 @@ unsafe fn __bun_run_io(owner: Owner, event: IoEvent) {
                 resolver.on_dns_poll(socket, events);
             }
         ),
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         PollTag::GetAddrInfoRequest => {
             crate::dns_jsc::dns_sd::SharedConnection::on_readable();
         }
@@ -1191,12 +1191,12 @@ pub(crate) unsafe fn fire_timer(
             )
         }
         EventLoopTimerTag::DnsSdConnection => {
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 crate::dns_jsc::dns_sd::SharedConnection::on_early_out();
                 Ok(())
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(target_vendor = "apple"))]
             {
                 if cfg!(debug_assertions) {
                     unreachable!("DnsSdConnection timer on non-macOS");

@@ -211,11 +211,11 @@ pub(crate) fn is_own_stop(
     address: usize,
     pc: usize,
 ) -> bool {
-    let is_raised = !cfg!(target_os = "macos") && code > 0;
+    let is_raised = !cfg!(target_vendor = "apple") && code > 0;
     if signal != libc::SIGTRAP && signal != libc::SIGILL {
         return (pc == address || is_raised) && removed_feature_entered(pc).is_some();
     }
-    if !cfg!(target_os = "macos") && !is_raised {
+    if !cfg!(target_vendor = "apple") && !is_raised {
         return false;
     }
     let is_breakpoint = signal == libc::SIGTRAP;
@@ -223,7 +223,7 @@ pub(crate) fn is_own_stop(
     if offset_in_code(pc).is_none() && !is_in_own_segment(pc) {
         return false;
     }
-    if !cfg!(target_os = "macos") {
+    if !cfg!(target_vendor = "apple") {
         return true;
     }
     let instruction = core::ptr::with_exposed_provenance::<[u8; 4]>(pc);
@@ -244,16 +244,16 @@ pub(crate) fn is_own_stop(
     }
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(all(unix, not(target_vendor = "apple")))]
 static OWN_SEGMENTS: std::sync::OnceLock<Box<[core::ops::Range<usize>]>> =
     std::sync::OnceLock::new();
 
 pub fn keep_own_segments() {
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(target_vendor = "apple")))]
     OWN_SEGMENTS.get_or_init(find_own_segments);
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(all(unix, not(target_vendor = "apple")))]
 fn find_own_segments() -> Box<[core::ops::Range<usize>]> {
     let Some((own, headers)) = bun_sys::elf::find_own_module() else {
         return Box::default();
@@ -269,7 +269,7 @@ fn find_own_segments() -> Box<[core::ops::Range<usize>]> {
         .collect()
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(all(unix, not(target_vendor = "apple")))]
 fn is_in_own_segment(address: usize) -> bool {
     let is_in_one_of = |segments: &[core::ops::Range<usize>]| {
         segments.iter().any(|segment| segment.contains(&address))
@@ -280,7 +280,7 @@ fn is_in_own_segment(address: usize) -> bool {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn is_in_own_segment(address: usize) -> bool {
     use bun_sys::macho::{
         LC_SEGMENT_64, LoadCommandIterator, MAIN_EXECUTABLE_HEADER as HEADER,

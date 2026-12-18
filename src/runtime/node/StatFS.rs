@@ -59,7 +59,7 @@ macro_rules! define_statfs_type {
                 #[cfg(any(
                     target_os = "linux",
                     target_os = "android",
-                    target_os = "macos",
+                    target_vendor = "apple",
                     target_os = "freebsd",
                     windows
                 ))]

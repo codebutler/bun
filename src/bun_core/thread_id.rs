@@ -32,7 +32,7 @@
 pub type ThreadId = u32;
 
 #[cfg(any(
-    target_os = "macos",
+    target_vendor = "apple",
     target_os = "ios",
     target_os = "watchos",
     target_os = "tvos",
@@ -50,7 +50,7 @@ pub type ThreadId = u64;
     target_os = "haiku",
     target_os = "wasi",
     target_os = "windows",
-    target_os = "macos",
+    target_vendor = "apple",
     target_os = "ios",
     target_os = "watchos",
     target_os = "tvos",
@@ -98,7 +98,7 @@ fn current_uncached() -> ThreadId {
         return gettid() as ThreadId;
     }
     #[cfg(any(
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "watchos",
         target_os = "tvos",
@@ -161,7 +161,7 @@ fn current_uncached() -> ThreadId {
         target_os = "openbsd",
         target_os = "dragonfly",
         target_os = "windows",
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "watchos",
         target_os = "tvos",

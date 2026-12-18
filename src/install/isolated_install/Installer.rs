@@ -14,7 +14,7 @@ use bun_threading::{UnboundedQueue, WaitGroup, thread_pool};
 
 use bun_sys::{FdDirExt as _, FdExt as _};
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use super::file_cloner::FileCloner;
 use super::file_copier::FileCopier;
 use super::hardlinker::Hardlinker;
@@ -1653,12 +1653,12 @@ impl<'a> Installer<'a> {
                 };
                 match backend {
                     InstallMethod::Clonefile => {
-                        #[cfg(not(target_os = "macos"))]
+                        #[cfg(not(target_vendor = "apple"))]
                         {
                             backend = self.set_backend(InstallMethod::Hardlink);
                             continue 'backend;
                         }
-                        #[cfg(target_os = "macos")]
+                        #[cfg(target_vendor = "apple")]
                         {
                             if self.manager().options.log_level.is_verbose() {
                                 bun_core::pretty_errorln!(

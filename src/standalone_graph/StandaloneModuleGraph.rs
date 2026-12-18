@@ -642,7 +642,7 @@ pub enum ModuleFormat {
     Cjs = 2,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod macho {
     // Declared inline rather than in a dedicated `*_sys` crate: this crate is
     // the symbol's only consumer.
@@ -2562,7 +2562,7 @@ impl TemporaryExecutable {
     }
 
     /// Not every file system can.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn clone_template(template: &ZStr, dir: Fd, path: &ZStr) -> Option<ExecutableFile> {
         Syscall::clonefileat(Fd::cwd(), template, dir, path).ok()?;
         let flags = bun_sys::O::RDWR | bun_sys::O::CLOEXEC;
@@ -2573,7 +2573,7 @@ impl TemporaryExecutable {
         file.ok()
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     fn clone_template(_template: &ZStr, _dir: Fd, _path: &ZStr) -> Option<ExecutableFile> {
         None
     }
@@ -3433,14 +3433,14 @@ pub fn to_executable(
 impl StandaloneModuleGraph {
     /// Loads the embedded graph and sets it globally. `Option` is outermost so that plain `bun` tests one tag.
     pub fn from_executable() -> Option<crate::Result<&'static StandaloneModuleGraph>> {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let data = macho::get_data();
         #[cfg(windows)]
         let data = pe::get_data();
         #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
         let data = elf::get_data();
         #[cfg(not(any(
-            target_os = "macos",
+            target_vendor = "apple",
             windows,
             target_os = "linux",
             target_os = "android",
@@ -3557,7 +3557,7 @@ impl StandaloneModuleGraph {
         let Some((lo, hi)) = span else {
             return;
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         macho::read_ahead(lo, hi);
         #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
         elf::read_ahead(lo, hi);
@@ -3575,7 +3575,7 @@ impl StandaloneModuleGraph {
     /// every first call into a page fault. Only applies when running as a
     /// compiled standalone binary; `BUN_FEATURE_FLAG_DISABLE_STANDALONE_MADVISE=1`
     /// skips the hint.
-    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
     pub fn hint_source_pages_dont_need() {
         let Some(graph) = Self::get_ref() else {
             return;
@@ -3619,14 +3619,14 @@ impl StandaloneModuleGraph {
         }
     }
 
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(target_vendor = "apple", target_os = "linux", target_os = "android")))]
     pub fn hint_source_pages_dont_need() {}
 
     /// The whole pages covered by the files' `contents` regions: `(start, end)`
     /// rounded inward, or `None` when the run does not cover a full page or the
     /// payload was not written with `Flags::SOURCE_TEXT_CONTIGUOUS` (an older
     /// `bun build` interleaves bytecode with the source text).
-    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
     fn source_text_pages(&self) -> Option<(usize, usize)> {
         if !self.flags.contains(Flags::SOURCE_TEXT_CONTIGUOUS) {
             return None;

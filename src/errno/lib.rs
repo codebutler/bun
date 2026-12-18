@@ -180,9 +180,9 @@ macro_rules! __uv_e_rows {
 
 pub mod uv;
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub mod darwin_errno;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub use darwin_errno::*;
 #[cfg(target_os = "freebsd")]
 pub mod freebsd_errno;
@@ -215,7 +215,7 @@ pub mod posix {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     pub type mode_t = u32;
     /// Darwin/FreeBSD `mode_t` == `__uint16_t` in `<sys/types.h>`.
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     pub type mode_t = u16;
 
     /// Kernel errno enum. `E` and `SystemErrno` share the exact same
@@ -367,7 +367,7 @@ mod errno_name_tests {
             assert_eq!(SystemErrno::init(11), Some(SystemErrno::EAGAIN));
             assert_eq!(SystemErrno::init(104), Some(SystemErrno::ECONNRESET));
         }
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         {
             assert_eq!(SystemErrno::init(11), Some(SystemErrno::EDEADLK));
             assert_eq!(SystemErrno::init(35), Some(SystemErrno::EAGAIN));
@@ -401,7 +401,7 @@ mod errno_name_tests {
         }
         #[cfg(windows)]
         assert_eq!(system_errno_name(137), Some("EFTYPE"));
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             assert_eq!(system_errno_name(106), Some("EQFULL"));
             assert_eq!(system_errno_name(107), Some("EUNKNOWN"));
@@ -518,7 +518,7 @@ mod errno_name_tests {
             coreutils_error_map::get(11),
             Some("Resource temporarily unavailable")
         );
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         assert_eq!(
             coreutils_error_map::get(11),
             Some("Resource deadlock avoided")

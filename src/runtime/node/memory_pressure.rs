@@ -83,7 +83,7 @@ fn slot(vm: &VirtualMachine) -> &WatcherSlot {
 mod posix {
     use bun_io::OwnedFilePoll;
     use bun_io::posix_event_loop::FlagsSet;
-    #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
     use bun_io::{Owner, PollKind, PollTag};
     use bun_jsc::JSGlobalObject;
     use bun_jsc::virtual_machine::VirtualMachine;
@@ -210,14 +210,14 @@ mod posix {
         let (psi, psi_some_total) = open_psi_file()?;
         #[cfg(any(target_os = "linux", target_os = "android"))]
         let fd = psi.fd();
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let fd = bun_sys::Fd::from_native(0);
-        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
         {
             let _ = global;
             return None;
         }
-        #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
         {
             let owner = Owner::new(PollTag::MemoryPressure, core::ptr::null_mut());
             // SAFETY: this tag has no pointee.
@@ -284,9 +284,9 @@ mod posix {
 
         #[cfg(not(any(target_os = "linux", target_os = "android")))]
         let _ = flags;
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let lvl = fflags as i32;
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         let lvl = {
             let _ = fflags;
             super::level::CRITICAL

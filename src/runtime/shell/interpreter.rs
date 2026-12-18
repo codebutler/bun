@@ -1741,7 +1741,7 @@ fn is_pollable(fd: Fd) -> bool {
             Err(_) => return false,
         };
         let fmt = mode & libc::S_IFMT;
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // macOS allows polling regular files, but our IOWriter has a
             // better dedicated path for them — exclude S_ISREG explicitly.
@@ -1767,7 +1767,7 @@ pub(crate) fn is_pollable_from_mode(mode: bun_sys::Mode) -> bool {
         // `libc::S_IFMT` etc. are mode_t (u16 on Darwin/FreeBSD, u32 on Linux);
         // widen so the `mode: u32` arg compares uniformly.
         let fmt = mode & libc::S_IFMT as u32;
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             // macOS allows polling regular files, but our IOWriter has a
             // better dedicated path for them — exclude S_ISREG explicitly.

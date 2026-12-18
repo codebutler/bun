@@ -17,7 +17,7 @@ mod windows;
 pub(crate) use windows::*;
 
 /// Until the system needs the memory, and then it holds zeros.
-pub(crate) const PURGE_KEEPS_CONTENTS: bool = cfg!(all(target_os = "macos", not(miri)));
+pub(crate) const PURGE_KEEPS_CONTENTS: bool = cfg!(all(target_vendor = "apple", not(miri)));
 
 /// Zeroes the range. Linux shows one shared page for all that were only read, so there those are not written.
 ///

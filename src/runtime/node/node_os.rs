@@ -127,7 +127,7 @@ mod _impl {
         let global = cx.global();
         #[cfg(any(target_os = "linux", target_os = "android"))]
         let result = cpus_impl_linux(global);
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let result = cpus_impl_darwin(global);
         #[cfg(target_os = "freebsd")]
         let result = cpus_impl_freebsd(global);
@@ -376,12 +376,12 @@ mod _impl {
         Ok(values)
     }
 
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     unsafe extern "C" {
         safe fn bun_sysconf__SC_CLK_TCK() -> isize;
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn cpus_impl_darwin(global_this: &JSGlobalObject) -> Result<JSValue, OsError> {
         /// What `host_processor_info` maps into this task.
         struct LoadInfo(*mut c::processor_cpu_load_info, c::mach_msg_type_number_t);
@@ -626,7 +626,7 @@ mod _impl {
     }
 
     pub(crate) fn loadavg() -> [f64; 3] {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let result: [f64; 3] = 'loadavg: {
             let mut avg: c::struct_loadavg = bun_core::ffi::zeroed();
             if bun_sys::posix::sysctl_read(c"vm.loadavg", &mut avg).is_err() {
@@ -903,7 +903,7 @@ mod _impl {
             name_buffer[..result.len()].copy_from_slice(result);
             &name_buffer[0..result.len()]
         };
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         let value: &[u8] = 'slice: {
             name_buffer.fill(0);
             if bun_sys::posix::sysctl_read_slice(c"kern.osrelease", &mut name_buffer[..]).is_err() {
@@ -950,7 +950,7 @@ mod _impl {
     }
 
     pub(crate) fn totalmem() -> u64 {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             let mut memory_: [core::ffi::c_ulonglong; 32] = [0; 32];
             if bun_sys::posix::sysctl_read_slice(c"hw.memsize", &mut memory_[..]).is_err() {
@@ -985,7 +985,7 @@ mod _impl {
         {
             return Ok(windows::system::GetTickCount64() as f64 / 1000.0);
         }
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         {
             let mut boot_time: bun_sys::posix::timeval = bun_core::ffi::zeroed();
             if bun_sys::posix::sysctl_read(c"kern.boottime", &mut boot_time).is_err() {
@@ -1085,7 +1085,7 @@ mod _impl {
     pub(crate) fn version() -> JsResult<BunString> {
         let mut name_buffer = [0u8; HOST_NAME_MAX];
 
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         let slice: &[u8] = 'slice: {
             name_buffer.fill(0);
             if bun_sys::posix::sysctl_read_slice(c"kern.version", &mut name_buffer[..]).is_err() {

@@ -507,18 +507,18 @@ bun_core::comptime_string_map! {
 }
 
 impl Backend {
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(any(target_vendor = "apple", windows))]
     pub const fn default() -> Backend {
         Backend::System
     }
 
     // Android: the nameservers are known to netd, which bionic's getaddrinfo asks.
-    #[cfg(all(not(any(target_os = "macos", windows)), target_os = "android"))]
+    #[cfg(all(not(any(target_vendor = "apple", windows)), target_os = "android"))]
     pub const fn default() -> Backend {
         Backend::System
     }
 
-    #[cfg(all(not(any(target_os = "macos", windows)), not(target_os = "android")))]
+    #[cfg(all(not(any(target_vendor = "apple", windows)), not(target_os = "android")))]
     pub const fn default() -> Backend {
         Backend::CAres
     }

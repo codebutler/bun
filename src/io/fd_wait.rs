@@ -517,10 +517,10 @@ fn pending_error(wait: &FdWait) -> sys::Error {
 
 #[cfg(target_os = "freebsd")]
 type KEvent = libc::kevent;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 type KEvent = libc::kevent64_s;
 
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 struct Kernel {
     kqueue: Fd,
     /// Applied by the next wait, which reports a failure as an event.
@@ -528,10 +528,10 @@ struct Kernel {
 }
 
 /// kqueue deletes a one-shot entry when it reports it.
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 struct Entry;
 
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 impl Kernel {
     fn new(kqueue: Fd) -> Self {
         let changes = Vec::new();
@@ -554,7 +554,7 @@ impl Kernel {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 fn change(fd: Fd, interest: Interest, flags: u16, key: Key) -> KEvent {
     let mut change: KEvent = bun_core::ffi::zeroed();
     change.ident = fd.native() as _;
@@ -567,9 +567,9 @@ fn change(fd: Fd, interest: Interest, flags: u16, key: Key) -> KEvent {
     change
 }
 
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 fn kevent(kqueue: Fd, changes: &[KEvent], events: &mut [KEvent]) -> sys::Result<usize> {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     // SAFETY: `wait` does not take `udata` for an address.
     let rc = unsafe { sys::darwin::kevent64(kqueue.native(), changes, events, 0, None) };
     #[cfg(target_os = "freebsd")]
@@ -591,7 +591,7 @@ fn kevent(kqueue: Fd, changes: &[KEvent], events: &mut [KEvent]) -> sys::Result<
 }
 
 /// The waker has a kqueue of its own, and no `udata` in it.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn watch_waker(waker: &Waker) -> sys::Result<Fd> {
     Ok(waker.get_fd())
 }
@@ -606,7 +606,7 @@ fn watch_waker(waker: &Waker) -> sys::Result<Fd> {
     Ok(kqueue.into_raw())
 }
 
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
 impl<J: Waiter> IoThread<J> {
     fn wait(mut self) {
         let mut events = Vec::new();

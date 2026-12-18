@@ -137,7 +137,7 @@ impl SendFile {
             }
         }
 
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, target_vendor = "apple"))]
         {
             let _ = (socket_fd, adjusted_count);
         }

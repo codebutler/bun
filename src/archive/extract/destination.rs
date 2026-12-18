@@ -176,7 +176,7 @@ pub fn destination_of(name: &[u8], kind: EntryKind) -> Result<Option<Vec<u8>>, A
     if cfg!(windows) {
         path = legal_on_windows(&path)?;
     }
-    if cfg!(target_os = "macos") {
+    if cfg!(target_vendor = "apple") {
         make_legal_on_macos(&mut path);
     }
     if kind == EntryKind::Directory {
@@ -212,7 +212,7 @@ pub(crate) fn identity(stat: &Stat) -> Option<Identity> {
     /// https://github.com/apple-oss-distributions/msdosfs/blob/msdosfs-503.0.1/msdosfs.kextproj/msdosfs.kmodproj/fat.h
     const EMPTY_ON_FAT: u64 = 999_999_999;
     let number = stat.st_ino as u64;
-    let is_shared = cfg!(target_os = "macos") && number == EMPTY_ON_FAT;
+    let is_shared = cfg!(target_vendor = "apple") && number == EMPTY_ON_FAT;
     (number != 0 && number != u64::MAX && !is_shared).then_some((stat.st_dev as _, number))
 }
 
@@ -536,7 +536,7 @@ impl DeferredSymlinks {
         /// In bytes of memory. Targets take next to nothing once they are compressed.
         const LIMIT: usize = 128 * 1024 * 1024;
         let mut target = Path::from(target);
-        if cfg!(target_os = "macos") {
+        if cfg!(target_vendor = "apple") {
             make_legal_on_macos(target.as_mut_slice());
         }
         let target = target.as_bytes();

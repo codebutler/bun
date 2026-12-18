@@ -153,7 +153,7 @@ bun_core::comptime_string_map! {
 impl Method {
     pub(crate) fn is_supported(self) -> bool {
         match self {
-            Method::Clonefile | Method::ClonefileEachDir => cfg!(target_os = "macos"),
+            Method::Clonefile | Method::ClonefileEachDir => cfg!(target_vendor = "apple"),
             Method::Hardlink | Method::Copyfile => true,
             Method::Symlink => cfg!(not(windows)),
         }
@@ -329,7 +329,7 @@ pub(crate) fn rename_staging_into_place(dir: Fd, staging: &ZStr, dest: &ZStr) ->
 
 // Only a hint, and any thread can write it. A thread that reads a stale value just detects the
 // right method again, so `Relaxed` is enough.
-pub(crate) static SUPPORTED_METHOD: AtomicU8 = AtomicU8::new(if cfg!(target_os = "macos") {
+pub(crate) static SUPPORTED_METHOD: AtomicU8 = AtomicU8::new(if cfg!(target_vendor = "apple") {
     Method::Clonefile as u8
 } else {
     Method::Hardlink as u8
@@ -1231,7 +1231,7 @@ impl<'a> PackageInstall<'a> {
 impl PackageFiles<'_> {
     // ───────────────────────────── install backends ─────────────────────────────
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn install_with_clonefile_each_dir(
         &mut self,
         destination_dir: &Dir,
@@ -1316,7 +1316,7 @@ impl PackageFiles<'_> {
     }
 
     // https://www.unix.com/man-page/mojave/2/fclonefileat/
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn install_with_clonefile(&mut self, destination_dir: &Dir) -> crate::Result<InstallResult> {
         if self.destination_dir_subpath.as_bytes()[0] == b'@' {
             if let Some(slash) = strings::index_of_char_z(self.destination_dir_subpath, path::SEP) {
@@ -2017,7 +2017,7 @@ impl PackageFiles<'_> {
             return Ok(());
         }
         // clonefile has to make it itself.
-        if cfg!(target_os = "macos") && method == Method::Clonefile {
+        if cfg!(target_vendor = "apple") && method == Method::Clonefile {
             if !skip_delete {
                 destination_dir.delete_tree(staging.as_bytes())?;
             }
@@ -2119,13 +2119,13 @@ impl PackageFiles<'_> {
         };
 
         let result = match method {
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             Method::Clonefile => self.install_with_clonefile(destination_dir),
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             Method::ClonefileEachDir => {
                 self.install_with_clonefile_each_dir(destination_dir, skip_dirs)
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(target_vendor = "apple"))]
             Method::Clonefile | Method::ClonefileEachDir => Ok(InstallResult::Success),
             Method::Hardlink => self.install_with_hardlink(destination_dir, skip_dirs),
             Method::Symlink => Ok(self.install_with_symlink(destination_dir, skip_dirs)),

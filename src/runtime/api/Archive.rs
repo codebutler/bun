@@ -2193,7 +2193,7 @@ enum Effect {
     },
 }
 
-const USUALLY_IGNORES_CASE: bool = cfg!(any(windows, target_os = "macos"));
+const USUALLY_IGNORES_CASE: bool = cfg!(any(windows, target_vendor = "apple"));
 
 impl GlobPattern {
     fn new(pattern: &[u8]) -> GlobPattern {

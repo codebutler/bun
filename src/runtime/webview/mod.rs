@@ -22,7 +22,7 @@ type Unreaped<T> = ManuallyDrop<Cell<Vec<AliasableBox<T>>>>;
 #[derive(Default)]
 pub(crate) struct Browsers {
     chrome: Unreaped<chrome_process::ChromeProcess>,
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     host: Unreaped<host_process::HostProcess>,
 }
 
@@ -32,7 +32,7 @@ impl Browsers {
         if self.chrome.capacity() != 0 {
             removable_body_behind_value!(WebView, { drop(self.chrome.take()) });
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         if self.host.capacity() != 0 {
             removable_body_behind_value!(WebView, { drop(self.host.take()) });
         }

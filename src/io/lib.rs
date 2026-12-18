@@ -301,11 +301,11 @@ use bun_sys::Fd;
 // By-value scalar args only; the kernel validates and reports failure via the
 // return value / errno — never UB. Local `safe fn` decls (vs. routing through
 // the `libc` crate's raw items) move the proof into the type signature.
-#[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+#[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
 mod safe_c {
     use core::ffi::c_int;
     unsafe extern "C" {
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         pub(super) safe fn kqueue() -> c_int;
         #[cfg(any(target_os = "linux", target_os = "android"))]
         pub(super) safe fn epoll_create1(flags: c_int) -> c_int;
@@ -330,7 +330,7 @@ pub enum PathOrFileDescriptor<'a> {
 mod waker {
     use bun_sys::{Fd, File};
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(crate) type Waker = KEventWaker;
     /// FreeBSD 13+ has eventfd(2), so the Linux waker works as-is.
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
@@ -368,17 +368,17 @@ mod waker {
 
     // ── macOS (kqueue + machport) ─────────────────────────────────────────────
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     use core::ffi::c_void;
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(crate) struct KEventWaker {
         kq: File,
         machport: libc::mach_port_t,
         _machport_buf: Box<[u8]>,
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     unsafe extern "C" {
         // Defined in src/io/io_darwin.cpp. `mach_port_t` is a by-value `u32`;
         // bad/dead ports are reported by mach return codes, not UB.
@@ -386,7 +386,7 @@ mod waker {
         safe fn io_darwin_schedule_wakeup(port: libc::mach_port_t) -> bool;
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     impl KEventWaker {
         pub(crate) fn wake(&self) {
             let _ = io_darwin_schedule_wakeup(self.machport);

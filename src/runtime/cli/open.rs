@@ -11,11 +11,11 @@ use crate::api::bun::process::sync;
 
 // ──────────────────────────────────────────────────────────────────────────
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const OPENER: &[u8] = b"/usr/bin/open";
 #[cfg(windows)]
 const OPENER: &[u8] = b"start";
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_vendor = "apple", windows)))]
 const OPENER: &[u8] = b"xdg-open";
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -138,7 +138,7 @@ impl Editor {
             push_arg!(OPENER);
             push_arg!(binary);
 
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 push_arg!(b"--args");
             }
@@ -261,7 +261,7 @@ static BIN_NAME: std::sync::LazyLock<enum_map::EnumMap<Editor, Option<&'static [
     });
 
 fn bin_path(editor: Editor) -> Option<&'static [&'static ZStr]> {
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         // `const { &[...] }` forces const-promotion so the array lives in
         // `'static` storage (otherwise `&[..]` borrows a stack temporary).
@@ -306,7 +306,7 @@ fn bin_path(editor: Editor) -> Option<&'static [&'static ZStr]> {
             _ => None,
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     {
         let _ = editor;
         None

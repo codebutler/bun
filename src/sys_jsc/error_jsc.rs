@@ -78,11 +78,11 @@ pub(crate) mod testing_apis {
             // SA_RESTART is 0x10000000 on Linux/Android, 0x0002 on macOS/FreeBSD.
             #[cfg(any(target_os = "linux", target_os = "android"))]
             const SIGUSR2: core::ffi::c_int = 12;
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             const SIGUSR2: core::ffi::c_int = 31;
             #[cfg(any(target_os = "linux", target_os = "android"))]
             const SA_RESTART: core::ffi::c_int = 0x10000000;
-            #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+            #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
             const SA_RESTART: core::ffi::c_int = 0x0002;
             // SAFETY: sigaction is a thin libc wrapper;
             // the sigset_t/sigaction storage is fully owned and initialized

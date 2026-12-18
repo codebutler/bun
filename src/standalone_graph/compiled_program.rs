@@ -1808,7 +1808,7 @@ impl StandaloneModuleGraph {
         stat.st_mtime_nsec = nanoseconds as _;
         stat.st_ctime = seconds as _;
         stat.st_ctime_nsec = nanoseconds as _;
-        #[cfg(any(target_os = "macos", target_os = "freebsd", windows))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd", windows))]
         {
             stat.st_birthtime = seconds as _;
             stat.st_birthtime_nsec = nanoseconds as _;

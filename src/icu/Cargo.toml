@@ -11,7 +11,7 @@ doctest = false
 [lints]
 workspace = true
 
-[target.'cfg(not(target_os = "macos"))'.dependencies]
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
 bun_collections.workspace = true
 bun_core.workspace = true
 bun_icu_macros.workspace = true

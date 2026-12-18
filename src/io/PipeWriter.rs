@@ -374,7 +374,7 @@ pub struct PosixStreamingWriter {
 impl PosixStreamingWriter {
     // The smallest page size the target
     // supports (16K on Apple Silicon, 4K elsewhere among our targets).
-    const CHUNK_SIZE: usize = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+    const CHUNK_SIZE: usize = if cfg!(all(target_vendor = "apple", target_arch = "aarch64")) {
         16384
     } else {
         4096

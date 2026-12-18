@@ -788,7 +788,7 @@ impl Image {
         cx: &mut JsScope<'a>,
     ) -> JsResult<Option<JsWrapper<'a, Self>>> {
         // `codecs::system_backend` is a cfg-gated module re-export.
-        #[cfg(any(target_os = "macos", windows))]
+        #[cfg(any(target_vendor = "apple", windows))]
         {
             use bun_jsc::bindgen::JsPayload as _;
             use codecs::system_backend;
@@ -807,7 +807,7 @@ impl Image {
             };
             return Ok(Some(img.into_js(&cx.heap)));
         }
-        #[cfg(not(any(target_os = "macos", windows)))]
+        #[cfg(not(any(target_vendor = "apple", windows)))]
         {
             let _ = cx;
             Ok(None)
@@ -815,11 +815,11 @@ impl Image {
     }
 
     pub(crate) fn has_clipboard_image() -> bool {
-        #[cfg(any(target_os = "macos", windows))]
+        #[cfg(any(target_vendor = "apple", windows))]
         {
             return codecs::system_backend::has_clipboard_image();
         }
-        #[cfg(not(any(target_os = "macos", windows)))]
+        #[cfg(not(any(target_vendor = "apple", windows)))]
         false
     }
 
@@ -829,11 +829,11 @@ impl Image {
     /// `hasClipboardImage()` only when it moves is the cheapest hint-UI
     /// pattern. `-1` on Linux.
     pub(crate) fn clipboard_change_count() -> f64 {
-        #[cfg(any(target_os = "macos", windows))]
+        #[cfg(any(target_vendor = "apple", windows))]
         {
             return codecs::system_backend::clipboard_change_count() as f64;
         }
-        #[cfg(not(any(target_os = "macos", windows)))]
+        #[cfg(not(any(target_vendor = "apple", windows)))]
         -1.0
     }
 }

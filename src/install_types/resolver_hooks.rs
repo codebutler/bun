@@ -780,7 +780,7 @@ impl OperatingSystem {
     pub const CURRENT: Self = Self(Self::LINUX);
     #[cfg(target_os = "android")]
     pub const CURRENT: Self = Self(Self::ANDROID);
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub const CURRENT: Self = Self(Self::DARWIN);
     #[cfg(windows)]
     pub const CURRENT: Self = Self(Self::WIN32);

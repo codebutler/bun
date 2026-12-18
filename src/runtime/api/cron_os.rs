@@ -420,7 +420,7 @@ fn write_file(
 }
 
 /// Under a name that cannot be guessed.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 fn write_temp_file(
     suffix: &str,
     contents: &[u8],
@@ -434,7 +434,7 @@ fn write_temp_file(
     write_file(&path, (sys::O::EXCL, 0o600), contents, errors)
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_vendor = "apple", windows)))]
 mod backend {
     use super::*;
     use bun_cron::crontab;
@@ -510,7 +510,7 @@ mod backend {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod backend {
     use super::*;
     use bun_core::env_var::HOME;

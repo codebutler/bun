@@ -39,9 +39,9 @@ const _: () = {
     assert!(offset_of!(libc::dirent64, d_name) == Linux::D_NAME);
 };
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub(crate) struct Darwin;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 impl Layout for Darwin {
     const D_TYPE: usize = 20;
     const D_NAMLEN: Option<usize> = Some(18);
@@ -49,7 +49,7 @@ impl Layout for Darwin {
     const INODE_ZERO_IS_REMOVED: bool = true;
     const EMPTY_NAME_IS_MALFORMED: bool = false;
 }
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const _: () = {
     use core::mem::offset_of;
     assert!(offset_of!(libc::dirent, d_ino) == D_INO);
@@ -81,7 +81,7 @@ const _: () = {
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
 pub(crate) type Native = Linux;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub(crate) type Native = Darwin;
 #[cfg(target_os = "freebsd")]
 pub(crate) type Native = FreeBsd;

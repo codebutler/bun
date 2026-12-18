@@ -13,7 +13,7 @@ pub enum PollTag {
     SecurityScanWriter,
     #[cfg(not(windows))]
     DnsResolver,
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     GetAddrInfoRequest,
     #[cfg(not(windows))]
     Process,
@@ -27,7 +27,7 @@ pub enum PollTag {
     TestParallelChannel,
     #[cfg(windows)]
     ChromePipes,
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     ParentDeathWatchdog,
     #[cfg(not(windows))]
     MemoryPressure,

@@ -9,11 +9,11 @@ use bun_crash_handler as crash_handler;
 use crate::generated_bindgen::crash_handler_jsc::FeatureData;
 
 pub(crate) fn get_mach_o_image_zero_offset() -> Option<f64> {
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(target_vendor = "apple"))]
     {
         None
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         unsafe extern "C" {
             safe fn _dyld_get_image_header(image_index: u32) -> *const core::ffi::c_void;

@@ -137,10 +137,10 @@ impl PipeHandle {
 
     /// `false` if it was closed already.
     pub(crate) fn close(&self) -> bool {
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         let close_async = true;
         // kqueue misses the EOF of a non-blocking FIFO whose write end closes on another thread just before the read end is re-armed.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let close_async = self.with_poll(|poll| {
             poll.has_flag(FilePollFlag::PollWritable) && poll.has_flag(FilePollFlag::Nonblocking)
         }) != Some(true);

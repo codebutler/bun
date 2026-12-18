@@ -53,11 +53,11 @@ use bun_wyhash::hash;
 
 use bun_jsc::VirtualMachineRef as VirtualMachine;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 use crate::node::node_fs_watcher::Event;
 use crate::node::node_fs_watcher::{FSWatcher, WatchEventKind};
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use crate::node::fs_events as fsevents;
 
 bun_output::define_scoped_log!(log, fs_watch, hidden);
@@ -171,7 +171,7 @@ pub(crate) struct PathWatcher {
     pub(super) recursive: bool,
     #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
     kind: WatchItemKind,
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(super) is_fifo: bool,
 
     /// JS `FSWatcher` contexts sharing this OS watch. Each gets its own ChangeEvent
@@ -290,7 +290,7 @@ impl PathWatcher {
             return;
         }
 
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         manager.platform.remove_watch(id, watcher);
         #[cfg(not(any(target_os = "linux", target_os = "android")))]
         if let Some(i) = manager.by_path.values().iter().position(|&w| w == id) {
@@ -300,7 +300,7 @@ impl PathWatcher {
         drop(locked);
         drop(removed);
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         fsevents::reschedule();
     }
 }
@@ -333,7 +333,7 @@ pub(crate) fn watch(
         Ok(fd) => Some(sys::CloseOnDrop::new(fd)),
         Err(e) if e.get_errno() != E::ENOTDIR => return Err(e.without_path()),
         // Opening a FIFO waits for a writer without O_PATH, and with O_NONBLOCK it wakes one that waits.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         Err(_) if sys::stat(path).is_ok_and(|st| bun_core::S::ISFIFO(st.st_mode as _)) => None,
         Err(_) => {
             kind = WatchItemKind::File;
@@ -345,12 +345,12 @@ pub(crate) fn watch(
     };
     let resolved = match &probe {
         Some(probe) => sys::get_fd_path_z(probe.fd(), &mut resolve_buf),
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         None => match sys::get_full_path(path, &mut resolve_buf).map(|full| full.len()) {
             Ok(len) => Ok(ZStr::nul_terminate(&mut resolve_buf, len)),
             Err(e) => Err(e),
         },
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(target_vendor = "apple"))]
         None => Ok(path),
     };
     // fall back to the caller's path; best effort
@@ -361,7 +361,7 @@ pub(crate) fn watch(
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     let key = PathWatcherManager::make_key(key_buf.as_mut_slice(), resolved.as_bytes(), recursive);
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     start_fsevents()?;
 
     let mut locked = manager.lock();
@@ -396,7 +396,7 @@ pub(crate) fn watch(
         recursive,
         #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
         kind,
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         is_fifo: probe.is_none(),
         handlers,
         #[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
@@ -417,7 +417,7 @@ pub(crate) fn watch(
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     manager.by_path.put(key, id);
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         drop(locked);
         fsevents::reschedule();
@@ -1013,7 +1013,7 @@ impl Linux {
 
 /// macOS: delegate to `fs_events.rs`, which already runs one CFRunLoop thread with
 /// FSEventStreams covering every watched path.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn start_fsevents() -> sys::Result<()> {
     fsevents::start().map_err(|e| {
         sys::Error::from_code(
@@ -1027,7 +1027,7 @@ fn start_fsevents() -> sys::Result<()> {
     })
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 impl PathWatcherManager {
     pub(super) fn lock() -> bun_threading::guarded::GuardedLock<'static, Self, Mutex> {
         DEFAULT_MANAGER.wait().lock()

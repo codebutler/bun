@@ -1,7 +1,7 @@
 #![warn(unused_must_use)]
 
 use core::ffi::c_int;
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use core::ffi::{c_char, c_short};
 use core::ptr;
 use std::ffi::{CStr, CString};
@@ -17,7 +17,7 @@ use libc as system;
 // ── Darwin spawn extensions missing from the `libc` crate ────────────────
 // Values/signatures match <spawn.h> on macOS 14 SDK; the `libc` crate omits
 // the `_np` variants.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 mod darwin_spawn_np {
     use core::ffi::{c_char, c_int};
     /// `POSIX_SPAWN_SETSID` — set session ID (calls `setsid()` in child).
@@ -40,7 +40,7 @@ mod darwin_spawn_np {
 // is self-contained; delete in favour of `bun_sys::posix::*` once that module
 // widens.
 use self::posix_compat::{Errno, errno, to_posix_path};
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 use self::posix_compat::{errno_from_posix_spawn, mode_t};
 use libc::pid_t;
 
@@ -50,7 +50,7 @@ mod posix_compat {
     use core::ffi::c_int;
     use std::ffi::CString;
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(super) use bun_sys::posix::mode_t;
 
     /// Errno enum with **unprefixed** variant names. The real
@@ -61,7 +61,7 @@ mod posix_compat {
     pub(super) struct Errno(pub c_int);
     impl Errno {
         pub(super) const SUCCESS: Errno = Errno(0);
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         pub(super) const INVAL: Errno = Errno(libc::EINVAL);
         pub(super) const INTR: Errno = Errno(libc::EINTR);
     }
@@ -79,7 +79,7 @@ mod posix_compat {
 
     /// The `posix_spawn*` family returns the errno **directly** (0 on
     /// success, nonzero errno on failure — never -1/`__errno`).
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[inline]
     pub(super) fn errno_from_posix_spawn(rc: c_int) -> Errno {
         Errno(rc)
@@ -228,7 +228,7 @@ pub mod bun_spawn {
                 const POSIX_SPAWN_SETSID: u16 = 0x80;
                 self.detached = (flags & POSIX_SPAWN_SETSID) != 0;
             }
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 self.detached = (flags & super::darwin_spawn_np::POSIX_SPAWN_SETSID as u16) != 0;
             }
@@ -259,7 +259,7 @@ pub mod posix_spawn {
     /// does). Shared across all `posix_spawnattr_*` /
     /// `posix_spawn_file_actions_*` wrappers. `INVAL` stays a panic: it
     /// indicates a corrupted attr/actions object, i.e. a Bun bug.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     #[inline]
     fn spawn_errno(e: Errno) -> sys::Result<()> {
         match e {
@@ -273,14 +273,14 @@ pub mod posix_spawn {
     // `PosixSpawnAttr`/`PosixSpawnActions` wrap `libc::posix_spawn*` directly.
     // On Linux/FreeBSD the runtime path goes through `bun_spawn` (vfork-based
     // `posix_spawn_bun`), so these are only **used** on macOS-non-PTY. Gate
-    // them on `target_os = "macos"` to avoid the Darwin-only `_np` extensions
+    // them on `target_vendor = "apple"` to avoid the Darwin-only `_np` extensions
     // (`addinherit_np`) breaking the Linux build.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub struct PosixSpawnAttr {
         pub(crate) attr: system::posix_spawnattr_t,
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     impl PosixSpawnAttr {
         pub(crate) fn init() -> sys::Result<PosixSpawnAttr> {
             let mut attr = core::mem::MaybeUninit::<system::posix_spawnattr_t>::uninit();
@@ -314,7 +314,7 @@ pub mod posix_spawn {
         }
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     impl Drop for PosixSpawnAttr {
         fn drop(&mut self) {
             // SAFETY: self.attr was initialized by posix_spawnattr_init
@@ -323,17 +323,17 @@ pub mod posix_spawn {
     }
 
     // Implemented in src/jsc/bindings/spawn.cpp.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     unsafe extern "C" {
         fn posix_spawnattr_reset_signals(attr: *mut system::posix_spawnattr_t) -> c_int;
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(crate) struct PosixSpawnActions {
         pub actions: system::posix_spawn_file_actions_t,
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     impl PosixSpawnActions {
         fn init() -> sys::Result<PosixSpawnActions> {
             let mut actions =
@@ -398,7 +398,7 @@ pub mod posix_spawn {
         }
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     impl Drop for PosixSpawnActions {
         fn drop(&mut self) {
             // SAFETY: self.actions was initialized by posix_spawn_file_actions_init
@@ -469,7 +469,7 @@ pub mod posix_spawn {
     /// with EBADF, and with POSIX_SPAWN_CLOEXEC_DEFAULT set, a silently
     /// dropped dup2 leaves the child's stdio closed, so the child looks like
     /// a successful run that produced no output.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn convert_spawn_objects(
         actions: Option<&Actions>,
         attr: Option<&Attr>,
@@ -550,7 +550,7 @@ pub mod posix_spawn {
         //   (libuv makes the same fork() fallback for UV_PROCESS_SETUID/SETGID).
         //   For other spawns on macOS, we use system posix_spawn which is safer
         //   (Apple's posix_spawn uses a kernel fast-path that avoids fork() entirely).
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         if pty_slave_fd < 0 && uid.is_none() && gid.is_none() {
             let (posix_actions, posix_attr) = match convert_spawn_objects(actions, attr) {
                 Ok(converted) => converted,

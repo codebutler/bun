@@ -25,11 +25,11 @@ pub(crate) mod open {
     pub(crate) use super::open_full::{Editor, EditorContext};
     use bun_core::Output;
 
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     pub(crate) const OPENER: &[u8] = b"/usr/bin/open";
     #[cfg(windows)]
     pub(crate) const OPENER: &[u8] = b"start";
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(target_vendor = "apple", windows)))]
     pub(crate) const OPENER: &[u8] = b"xdg-open";
 
     fn fallback(url: &[u8]) {
@@ -958,7 +958,7 @@ pub(crate) mod command {
         // WebView host subprocess entry. Must be before StandaloneModuleGraph,
         // before JSC init, before anything that touches a JS engine. The child
         // runs CFRunLoopRun() as its real main loop — no Bun runtime past this.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             if let Some(fd_str) = bun_core::env_var::BUN_INTERNAL_WEBVIEW_HOST::get() {
                 // Parse base-10 directly

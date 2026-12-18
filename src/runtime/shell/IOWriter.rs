@@ -290,7 +290,7 @@ impl IOWriter {
                 self.writer.set_poll_flag(FilePollFlag::Nonblocking);
             }
             // On macOS `sendto` with MSG_DONTWAIT can still block, unless the fd is O_NONBLOCK.
-            let sendto_msg_nowait_blocks = cfg!(target_os = "macos");
+            let sendto_msg_nowait_blocks = cfg!(target_vendor = "apple");
             if flags.polling == Polling::Socket && (!sendto_msg_nowait_blocks || flags.nonblock) {
                 self.writer.set_poll_flag(FilePollFlag::Socket);
             } else if flags.is_pollable() {

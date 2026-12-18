@@ -446,7 +446,7 @@ impl UpgradeCommand {
     );
 
     const MANUAL_UPGRADE_COMMAND: &'static str = {
-        #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
         {
             "curl -fsSL https://bun.com/install | bash"
         }
@@ -457,7 +457,7 @@ impl UpgradeCommand {
         #[cfg(not(any(
             target_os = "linux",
             target_os = "android",
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "windows"
         )))]
         {

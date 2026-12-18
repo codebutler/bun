@@ -41,7 +41,7 @@ pub mod coreutils_error_map {
     /// duplicating the per-OS string tables.
     #[inline]
     pub fn get_by_name(name: &str) -> Option<&'static str> {
-        #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+        #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
         if let Some(s) = DELTA.get(name.as_bytes()) {
             return Some(*s);
         }
@@ -203,7 +203,7 @@ pub mod coreutils_error_map {
 
     // macOS DELTA: overrides where Apple's strerror() text diverges from glibc,
     // plus macOS-only errnos (EBADARCH, EBADMACHO, EPWROFF, …).
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     crate::comptime_string_map! {
     static DELTA: &'static str = {
         "EADDRNOTAVAIL" => "Can't assign requested address",

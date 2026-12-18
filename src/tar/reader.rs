@@ -42,7 +42,7 @@ impl Options {
             } else {
                 Charset::Ascii
             },
-            mac_metadata: cfg!(target_os = "macos"),
+            mac_metadata: cfg!(target_vendor = "apple"),
         }
     }
 }

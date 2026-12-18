@@ -629,7 +629,7 @@ impl RuntimeTranspilerCache {
         }
 
         // macOS uses ~/Library/Caches, not the install cache.
-        let cache_subdir: &[u8] = if cfg!(target_os = "macos") {
+        let cache_subdir: &[u8] = if cfg!(target_vendor = "apple") {
             b"Library/Caches/bun/@t@"
         } else {
             b".bun/install/cache/@t@"

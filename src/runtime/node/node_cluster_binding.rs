@@ -418,7 +418,7 @@ pub(crate) fn cluster_raw_bind<'a>(
 
             let is_udp = socktype == libc::SOCK_DGRAM;
             if !is_udp || flags & 0x4 != 0 {
-                #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd"))]
+                #[cfg(any(target_vendor = "apple", target_os = "ios", target_os = "freebsd"))]
                 if is_udp {
                     let _ = setsockopt_int(fd, libc::SOL_SOCKET, libc::SO_REUSEPORT, 1);
                 }

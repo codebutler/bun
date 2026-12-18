@@ -89,7 +89,7 @@ pub fn copy_file_with_state(
 ) -> CopyFileReturnType {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     let _ = copy_file_state;
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         let state = core::ptr::null_mut();
         // SAFETY: a null `copyfile_state_t` is documented as "use defaults".

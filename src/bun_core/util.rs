@@ -950,7 +950,7 @@ fn fd_path_raw(fd: Fd, buf: &mut [u8]) -> isize {
         }
         return n;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     {
         let buf = &mut buf[..libc::MAXPATHLEN as usize];
         // SAFETY: F_GETPATH writes at most MAXPATHLEN bytes.
@@ -987,7 +987,7 @@ fn fd_path_raw(fd: Fd, buf: &mut [u8]) -> isize {
     #[cfg(not(any(
         target_os = "linux",
         target_os = "android",
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "freebsd"
     )))]
     {
@@ -2257,7 +2257,7 @@ pub fn os_entropy(bytes: &mut [u8]) -> bool {
         }
         true
     }
-    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "ios", target_os = "freebsd"))]
     {
         // getentropy caps at 256 bytes per call.
         bytes.chunks_mut(256).all(|chunk| {
@@ -4189,7 +4189,7 @@ fn spawn_sync_inherit_impl(
         };
         // macOS: Apple's posix_spawnp is a kernel fast-path (no fork); keep it
         // for the non-PTY inherit case. PTY spawns go through spawn_sys.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         let pid: libc::pid_t = {
             struct FileActions(libc::posix_spawn_file_actions_t);
             impl Drop for FileActions {
@@ -4271,7 +4271,7 @@ fn spawn_sync_inherit_impl(
         #[cfg(not(any(
             target_os = "linux",
             target_os = "freebsd",
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "android",
         )))]
         let pid: libc::pid_t = {

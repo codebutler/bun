@@ -1681,7 +1681,7 @@ fn throw_spawn_sync_loop_init_failed(global_this: &JSGlobalObject) -> JsError {
     // A failure of mach or Win32 sets no errno; EMFILE is the common cause.
     #[cfg(windows)]
     let (code, errno, syscall) = ("EMFILE", UV_E::MFILE, "CreateIoCompletionPort");
-    #[cfg(any(target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
     let (code, errno, syscall) = ("EMFILE", UV_E::MFILE, "kqueue");
     let err = SystemError {
         message: BunString::static_(

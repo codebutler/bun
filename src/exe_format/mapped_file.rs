@@ -137,13 +137,13 @@ impl MappedFile {
     }
 
     /// Changes the address of whole pages without reading them. False: nothing has changed.
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
     fn remap_pages(&mut self, _source: usize, _target: usize, _size: usize) -> bool {
         false
     }
 
     /// Changes the address of whole pages without reading them. False: nothing has changed.
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     fn remap_pages(&mut self, source: usize, target: usize, size: usize) -> bool {
         unsafe extern "C" {
             fn mach_vm_remap(

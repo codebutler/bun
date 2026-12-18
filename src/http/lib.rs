@@ -3214,7 +3214,7 @@ impl<'a> HTTPClient<'a> {
                     }
                     HTTPRequestBody::Sendfile(sendfile) => {
                         // sendfile(2) can't write through TLS, and XNU's can sleep uninterruptibly when mbufs run out.
-                        let copy = IS_SSL || cfg!(target_os = "macos");
+                        let copy = IS_SSL || cfg!(target_vendor = "apple");
                         let status = if copy {
                             sendfile.write_copy(|chunk| write_to_socket::<IS_SSL>(socket, chunk))
                         } else {
@@ -3435,7 +3435,7 @@ impl<'a> HTTPClient<'a> {
     ) -> ControlFlow<NextStep> {
         bun_core::scoped_log!(fetch, "closeAndFail: {:?}", err);
         let has_body = self.state.original_request_body.len() > 0;
-        if cfg!(target_os = "macos") && has_body {
+        if cfg!(target_vendor = "apple") && has_body {
             GenHttpContext::<IS_SSL>::fail_socket(socket);
         } else if matches!(err, crate::Error::Aborted)
             && has_body

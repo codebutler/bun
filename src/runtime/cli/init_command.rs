@@ -1529,7 +1529,7 @@ impl Template {
             return true;
         }
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             if bun_sys::exists(b"/Applications/Cursor.app") {
                 return true;

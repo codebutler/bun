@@ -3,11 +3,11 @@
 use crate::thread::{NOT_STARTED, Thread};
 
 /// A thread local costs a call on macOS. No library has this slot: libpthread's private/pthread/tsd_private.h.
-#[cfg(all(target_os = "macos", not(miri)))]
+#[cfg(all(target_vendor = "apple", not(miri)))]
 const SLOT: usize = 96;
 
 cfg_select! {
-    all(target_os = "macos", target_arch = "aarch64", not(miri)) => {
+    all(target_vendor = "apple", target_arch = "aarch64", not(miri)) => {
         #[inline(always)]
         fn slot() -> *mut Option<&'static Thread> {
             let slots: *mut Option<&'static Thread>;
@@ -29,7 +29,7 @@ cfg_select! {
             unsafe { slot().write(Some(thread)) };
         }
     }
-    all(target_os = "macos", target_arch = "x86_64", not(miri)) => {
+    all(target_vendor = "apple", target_arch = "x86_64", not(miri)) => {
         #[inline(always)]
         pub(crate) fn get() -> &'static Thread {
             let thread: *const Thread;

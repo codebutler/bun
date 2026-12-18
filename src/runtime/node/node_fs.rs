@@ -376,7 +376,7 @@ pub(crate) fn note_opened_for_write(path: &[u8], is_whole: bool) {
 /// As `note_opened_for_write`, for a file or a folder that was copied. macOS clones a folder whole.
 fn note_copied(path: &[u8]) {
     note_opened_for_write(path, true);
-    #[cfg(target_os = "macos")]
+    #[cfg(target_vendor = "apple")]
     if let Some(graph) = compiled_program_graph() {
         for file in graph.find_files_on_disk_below(path) {
             note_opened_for_write(&file, true);
@@ -948,7 +948,7 @@ const PREALLOCATE_LENGTH: usize = 2048 * 1024;
 /// `CLONE_NOFOLLOW` from `<sys/clonefile.h>` — not re-exported by `bun_sys::c`
 /// (or the `libc` crate), so define it locally. `clonefile(2)` then clones a
 /// symbolic-link `src` itself rather than the file it points to.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 const CLONE_NOFOLLOW: u32 = 0x0001;
 
 #[cfg(not(windows))]
@@ -1874,7 +1874,7 @@ mod _async_tasks {
         }
 
         /// As `record_written`, for each file of a folder that was not there.
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         fn record_written_folder(&self, dest: &OSPathSliceZ) {
             if let Some(graph) = compiled_program_graph() {
                 let files = graph.find_files_on_disk_below(dest.as_bytes());
@@ -2164,7 +2164,7 @@ mod _async_tasks {
         ) -> Maybe<()> {
             let (src, dest): (&OSPathSliceZ, &OSPathSliceZ) = (src_path, dest_path);
 
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             {
                 // CLONE_NOFOLLOW: `src` was classified as a directory via lstat, so
                 // mirror the O_NOFOLLOW directory open below instead of dereferencing.
@@ -4825,7 +4825,7 @@ impl NodeFS {
     /// https://github.com/nodejs/node/issues/34624
     fn copy_file_inner(&mut self, args: &args::CopyFile) -> Maybe<ret::CopyFile> {
         // TODO: do we need to fchown?
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             let mut src_buf = Path::new();
             let mut dest_buf = Path::new();
@@ -5179,7 +5179,7 @@ impl NodeFS {
         }
 
         #[cfg(not(any(
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "freebsd",
             target_os = "linux",
             target_os = "android",
@@ -6841,7 +6841,7 @@ impl NodeFS {
                         || is_embedded_in_compiled_program(path.as_bytes()))
             };
 
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             let buf = match sys::get_full_path(path, &mut outbuf) {
                 Err(err) if is_only_in_the_executable(&err) => {
                     return Ok(encode_path_result(path.as_bytes(), args.encoding));
@@ -6849,7 +6849,7 @@ impl NodeFS {
                 Err(err) => return Err(err),
                 Ok(buf_) => buf_,
             };
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(target_vendor = "apple"))]
             let buf = {
                 #[cfg(any(target_os = "linux", target_os = "android"))]
                 let flags = sys::O::PATH; // O_PATH is faster
@@ -7360,7 +7360,7 @@ impl NodeFS {
         let cp_flags = &args.flags;
         let (src, dest): (&OSPathSliceZ, &OSPathSliceZ) = (src_path, dest_path);
 
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         'try_with_clonefile: {
             // CLONE_NOFOLLOW: `src` was classified as a directory via lstat, so
             // mirror the O_NOFOLLOW directory open below instead of dereferencing.
@@ -7503,7 +7503,7 @@ impl NodeFS {
         let _ = args; // only the Windows branch consults `args` (shouldIgnoreEbusy)
 
         // TODO: do we need to fchown?
-        #[cfg(target_os = "macos")]
+        #[cfg(target_vendor = "apple")]
         {
             if mode.is_force_clone() {
                 // https://www.manpagez.com/man/2/clonefile/
@@ -7954,7 +7954,7 @@ impl NodeFS {
         }
 
         #[cfg(not(any(
-            target_os = "macos",
+            target_vendor = "apple",
             target_os = "linux",
             target_os = "android",
             target_os = "freebsd",
@@ -8435,7 +8435,7 @@ fn dt_delete_file(parent: &sys::Dir, name: &ZStr) -> Result<(), E> {
             // (`Err(EISDIR) => treat_as_dir`) fires; a genuine permission error
             // (immutable file, unwritable parent dir, …) still propagates.
             #[cfg(any(
-                target_os = "macos",
+                target_vendor = "apple",
                 target_os = "ios",
                 target_os = "freebsd",
                 target_os = "netbsd",
@@ -8566,7 +8566,7 @@ pub(crate) fn zig_delete_tree(
                                 treat_as_dir = false;
                                 continue 'handle_entry;
                             }
-                            #[cfg(target_os = "macos")]
+                            #[cfg(target_vendor = "apple")]
                             Err(e @ (E::EACCES | E::EPERM)) => {
                                 // Same as the pop-delete site below: node's rimraf
                                 // retries rmdir on the directory whose child could
@@ -8607,7 +8607,7 @@ pub(crate) fn zig_delete_tree(
                             treat_as_dir = true;
                             continue 'handle_entry;
                         }
-                        #[cfg(target_os = "macos")]
+                        #[cfg(target_vendor = "apple")]
                         Err(e @ E::EACCES) => {
                             // Same ancestor-rmdir retry as the directory sites:
                             // node reports the containing directory's ENOTEMPTY on
@@ -8653,7 +8653,7 @@ pub(crate) fn zig_delete_tree(
             // Some OSes report EEXIST instead of ENOTEMPTY for a non-empty
             // directory; treat it the same.
             Err(E::EEXIST) => need_to_retry = true,
-            #[cfg(target_os = "macos")]
+            #[cfg(target_vendor = "apple")]
             Err(e @ (E::EACCES | E::EPERM)) => {
                 // Node's rimraf keeps going after a child deletion is denied and
                 // retries rmdir on the ancestor, so on macOS the error it reports

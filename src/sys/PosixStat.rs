@@ -97,7 +97,7 @@ pub fn stat_birthtime(s: &Stat) -> Timespec {
     // birthtime.
     #[cfg(any(
         windows,
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "freebsd",
         target_os = "openbsd",
@@ -112,7 +112,7 @@ pub fn stat_birthtime(s: &Stat) -> Timespec {
     }
     #[cfg(not(any(
         windows,
-        target_os = "macos",
+        target_vendor = "apple",
         target_os = "ios",
         target_os = "freebsd",
         target_os = "openbsd",
