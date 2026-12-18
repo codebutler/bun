@@ -1184,6 +1184,9 @@ function wtfGroup(
   if (cfg.darwin) {
     assert(cfg.osxSysroot !== undefined, "darwin target without a macOS SDK path");
     const defs = join(WTF, "wtf", "mac", "MachExceptions.defs");
+    // The iOS SDKs ship no mach_exc.defs. The stubs MIG writes are plain C over the Mach
+    // calls iOS has too, so an iOS build reads the interface from the macOS SDK.
+    const migSysroot = cfg.ios ? macosSdkPathForMig() : cfg.osxSysroot;
     migOutputs.push(
       join(WTF_DS, "MachExceptionsServer.h"),
       join(WTF_DS, "mach_exc.h"),
@@ -1207,7 +1210,7 @@ function wtfGroup(
         "mach_excServer.c",
         "-DMACH_EXC_SERVER_TASKIDTOKEN_STATE",
         "-isysroot",
-        cfg.osxSysroot,
+        migSysroot,
         defs,
       ],
       desc: "mig MachExceptions.defs",
@@ -2266,3 +2269,10 @@ export const webkit: Dependency = {
     return { libs: [], includes: webkitLocalIncludes(cfg) };
   },
 };
+
+/** The macOS SDK's path, for the Mach interface definitions an iOS SDK does not ship. */
+function macosSdkPathForMig(): string {
+  const result = spawnSync("xcrun", ["--sdk", "macosx", "--show-sdk-path"], { encoding: "utf8" });
+  assert(result.status === 0, "xcrun found no macOS SDK, which an iOS build reads mach_exc.defs from");
+  return result.stdout.trim();
+}

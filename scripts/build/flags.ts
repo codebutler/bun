@@ -146,6 +146,11 @@ export const globalFlags: Flag[] = [
     desc: "Cross-compile target triple (clang is inherently a cross-compiler)",
   },
   {
+    flag: c => [`--target=${c.iosTarget!}`, "-isysroot", c.osxSysroot!],
+    when: c => c.ios,
+    desc: "iOS: target triple (with the deployment version, which sets LC_BUILD_VERSION) and the iOS SDK",
+  },
+  {
     flag: c => `--sysroot=${c.sysroot!}`,
     when: c => c.sysroot !== undefined,
     desc: "Cross-compile sysroot (target libc headers + libs)",
@@ -1311,6 +1316,17 @@ export const linkerFlags: Flag[] = [
     when: c => c.darwin && c.osxDeploymentTarget !== undefined && c.osxSysroot !== undefined,
     desc: "macOS deployment target at link (sets LC_BUILD_VERSION minos)",
     toolchain: true,
+  },
+  {
+    flag: c => [`--target=${c.iosTarget!}`, "-isysroot", c.osxSysroot!],
+    when: c => c.ios,
+    desc: "iOS target triple and SDK at link (sets LC_BUILD_VERSION platform and minos)",
+    toolchain: true,
+  },
+  {
+    flag: c => c.iosCompilerRt!,
+    when: c => c.ios,
+    desc: "iOS: compiler-rt builtins (___clear_cache), which iOS's libSystem does not export",
   },
   {
     flag: "-Wl,-w",

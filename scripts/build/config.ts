@@ -21,6 +21,12 @@ import { cyan, dim, green } from "./tty.ts";
 export type OS = "linux" | "darwin" | "windows" | "freebsd";
 export type Arch = "x64" | "aarch64";
 export type Abi = "gnu" | "musl" | "android";
+/**
+ * Which Apple operating system a darwin build is for. iOS is a darwin target, as Android is a linux abi: every
+ * `cfg.darwin` predicate holds for it, and `cfg.ios` picks out what differs (the SDK, the target triple, what an iOS
+ * app may not do).
+ */
+export type ApplePlatform = "macos" | "ios" | "ios-simulator";
 export type BuildType = "Debug" | "Release" | "RelWithDebInfo" | "MinSizeRel";
 /** `full` builds bun. `codegen` runs the code generators and nothing else; it resolves a {@link CodegenConfig}, not a {@link Config}. */
 export type Mode = "full" | "codegen";
@@ -83,6 +89,18 @@ export interface Config {
   arch: Arch;
   /** Linux-only. undefined on darwin/windows. */
   abi: Abi | undefined;
+  /** Darwin-only: the Apple operating system. undefined off darwin. */
+  applePlatform: ApplePlatform | undefined;
+  /** applePlatform is "ios" or "ios-simulator". */
+  ios: boolean;
+  /**
+   * iOS only: the clang target triple with the deployment version
+   * (`arm64-apple-ios18.0`, `arm64-apple-ios18.0-simulator`). Not `crossTarget`, which on darwin means a build from
+   * a non-darwin host (ld64.lld, llvm-strip): an iOS build runs on a Mac with Apple's own linker.
+   */
+  iosTarget: string | undefined;
+  /** iOS: Xcode's compiler-rt builtins archive for the platform, linked into the executable. */
+  iosCompilerRt: string | undefined;
 
   // ─── Derived platform booleans (computed from os/arch) ───
   linux: boolean;
@@ -459,6 +477,8 @@ export interface PartialConfig {
   os?: OS;
   arch?: Arch;
   abi?: Abi;
+  /** darwin only. Default "macos". */
+  applePlatform?: ApplePlatform;
   buildType?: BuildType;
   mode?: Mode;
   lto?: boolean;
@@ -1426,7 +1446,40 @@ export function resolveConfig(partial: PartialConfig, toolchain: Toolchain): Con
   let osxDeploymentTarget: string | undefined;
   let osxSysroot: string | undefined;
   let osxInstalledSysroot: string | undefined;
-  if (darwin && host.os === "darwin") {
+  const applePlatform: ApplePlatform | undefined = darwin ? (partial.applePlatform ?? "macos") : undefined;
+  const ios = applePlatform === "ios" || applePlatform === "ios-simulator";
+  let iosTarget: string | undefined;
+  let iosCompilerRt: string | undefined;
+  if (applePlatform !== undefined && applePlatform !== "macos" && !ios) {
+    throw new BuildError(`Unknown applePlatform: ${applePlatform}`, { hint: "Use macos, ios or ios-simulator" });
+  }
+  if (partial.applePlatform !== undefined && !darwin) {
+    throw new BuildError("applePlatform needs os=darwin");
+  }
+  if (ios) {
+    // An iOS build is cross-compiled on a Mac: the same clang and Apple's ld, with an iOS SDK and target triple.
+    if (host.os !== "darwin" || !arm64) {
+      throw new BuildError("An iOS build needs a Mac host and arch=aarch64");
+    }
+    if (webkit !== "local") {
+      throw new BuildError("An iOS build needs webkit=local: there is no prebuilt WebKit for iOS", {
+        hint: "Clone oven-sh/WebKit (or a fork) and set $BUN_WEBKIT_PATH",
+      });
+    }
+    const sdk = applePlatform === "ios" ? "iphoneos" : "iphonesimulator";
+    try {
+      osxSysroot = execSync(`xcrun --sdk ${sdk} --show-sdk-path`, { encoding: "utf8" }).trim();
+    } catch {
+      throw new BuildError(`No ${sdk} SDK`, { hint: "Install Xcode with the iOS platform" });
+    }
+    osxInstalledSysroot = osxSysroot;
+    iosTarget = `arm64-apple-ios${IOS_DEPLOYMENT_TARGET}${applePlatform === "ios-simulator" ? "-simulator" : ""}`;
+    // libSystem on iOS does not export the compiler-rt builtins (___clear_cache) that macOS's does, and LLVM's
+    // own clang ships no iOS builtins archive. Xcode's clang has one per platform.
+    const resourceDir = execSync("xcrun clang --print-resource-dir", { encoding: "utf8" }).trim();
+    iosCompilerRt = `${resourceDir}/lib/darwin/libclang_rt.${applePlatform === "ios" ? "ios" : "iossim"}.a`;
+    if (!existsSync(iosCompilerRt)) throw new BuildError(`Xcode's clang has no ${iosCompilerRt}`);
+  } else if (darwin && host.os === "darwin") {
     ({ osxDeploymentTarget, osxSysroot: osxInstalledSysroot } = detectMacosSdk(ci));
     osxSysroot = resolveNativeMacosSdkPath({
       installed: osxInstalledSysroot,
@@ -1494,6 +1547,10 @@ export function resolveConfig(partial: PartialConfig, toolchain: Toolchain): Con
     os,
     arch,
     abi,
+    applePlatform,
+    ios,
+    iosTarget,
+    iosCompilerRt,
     linux,
     darwin,
     windows,
@@ -1503,6 +1560,7 @@ export function resolveConfig(partial: PartialConfig, toolchain: Toolchain): Con
     arm64,
     host,
     canRunOnHost:
+      !ios &&
       os === host.os &&
       arch === host.arch &&
       (!linux || abi === (detectLinuxAbi() ?? abi)) &&
@@ -1635,6 +1693,8 @@ export function resolveConfig(partial: PartialConfig, toolchain: Toolchain): Con
 
 /** Minimum macOS SDK version we support. */
 const MIN_OSX_DEPLOYMENT_TARGET = "13.0";
+/** The oldest iOS an iOS build runs on (LC_BUILD_VERSION minos). */
+const IOS_DEPLOYMENT_TARGET = "18.0";
 
 /**
  * Detect macOS SDK paths.

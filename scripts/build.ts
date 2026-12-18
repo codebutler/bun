@@ -440,6 +440,7 @@ const configFlags: { [K in keyof Required<PartialConfig>]: ConfigFlagKind<NonNul
   os: "string",
   arch: "string",
   abi: "string",
+  applePlatform: "string",
   buildType: "string",
   mode: "string",
   lto: "boolean",

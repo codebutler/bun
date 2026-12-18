@@ -233,6 +233,8 @@ export async function provision(cfg: Config): Promise<Config> {
     linkNdkRuntimesIntoClang(cfg.cc, cfg.androidNdkRuntimeDir, cfg.crossTarget!);
   }
 
+  // An iOS build uses Xcode's iOS SDK (config.ts), which is never fetched.
+  if (cfg.ios) return cfg;
   try {
     await ensureMacosSdk(cfg);
   } catch (error) {

@@ -144,6 +144,30 @@ export const profiles = {
   },
 
   /**
+   * iOS Simulator (arm64), release, local WebKit (`BUN_WEBKIT_PATH` or
+   * vendor/WebKit). No prebuilt WebKit exists for iOS, and no LTO so a relink
+   * stays cheap.
+   */
+  "ios-simulator": {
+    os: "darwin",
+    arch: "aarch64",
+    applePlatform: "ios-simulator",
+    buildType: "Release",
+    webkit: "local",
+    lto: false,
+  },
+
+  /** iOS device (arm64), release, local WebKit. */
+  ios: {
+    os: "darwin",
+    arch: "aarch64",
+    applePlatform: "ios",
+    buildType: "Release",
+    webkit: "local",
+    lto: false,
+  },
+
+  /**
    * Release + assertions + logs. RelWithDebInfo → cargo `release` profile
    * with `debug-assertions = true` (runtime safety checks), matching the
    * old cmake build:assert script.

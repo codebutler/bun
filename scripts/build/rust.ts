@@ -56,6 +56,8 @@ import { asanRustflag, buildRustGraph, linkedRlibs } from "./rust/units.ts";
  *   - Cross-compiles (Android/FreeBSD) need it anyway
  */
 export function rustTarget(cfg: Config): string {
+  if (cfg.applePlatform === "ios") return "aarch64-apple-ios";
+  if (cfg.applePlatform === "ios-simulator") return "aarch64-apple-ios-sim";
   return rustTriple(cfg.os, cfg.arch, cfg.abi);
 }
 
@@ -632,6 +634,17 @@ export function cargoBuildInvocation(cfg: Config): CargoInvocation {
       unitEnv[`CFLAGS_${tripleEnv}`] = sdkFlags;
       unitEnv[`CXXFLAGS_${tripleEnv}`] = sdkFlags;
     }
+  }
+
+  // iOS: point cc-rs (build scripts compiling target C) at the iOS SDK, and keep the minos rustc stamps into its
+  // objects equal to the C++ side's. rustc reads IPHONEOS_DEPLOYMENT_TARGET for the -ios and -ios-sim triples.
+  if (cfg.ios && cfg.iosTarget !== undefined && cfg.osxSysroot !== undefined) {
+    unitEnv.IPHONEOS_DEPLOYMENT_TARGET = cfg.iosTarget.replace(/^arm64-apple-ios/, "").replace(/-simulator$/, "");
+    unitEnv.SDKROOT = cfg.osxSysroot;
+    const sdkFlags = `--target=${cfg.iosTarget} -isysroot ${cfg.osxSysroot}`;
+    const tripleEnv = triple.replace(/-/g, "_");
+    unitEnv[`CFLAGS_${tripleEnv}`] = sdkFlags;
+    unitEnv[`CXXFLAGS_${tripleEnv}`] = sdkFlags;
   }
 
   // The linker for target units (cargo: `CARGO_TARGET_<TRIPLE>_LINKER`). The `bun_runtime` artifact is a staticlib
