@@ -547,6 +547,30 @@ fn forty_cuts_grow_fixups() {
 }
 
 #[test]
+fn encryption_range_shrinks_by_the_cuts_inside_it() {
+    // iOS's linker adds `LC_ENCRYPTION_INFO_64` over `__TEXT` after its first page.
+    let mut original = toy();
+    retype_uuid_command(&mut original, LC::ENCRYPTION_INFO_64);
+    edit_command(
+        &mut original,
+        LC::ENCRYPTION_INFO_64,
+        |info: &mut encryption_info_command| {
+            info.cryptoff = PAGE as u32;
+            info.cryptsize = (94 * PAGE) as u32;
+            info.cryptid = 0;
+        },
+    );
+    let mut trimmed = original.clone();
+    remove_ranges(&mut trimmed, &[cut(3, 5), cut(100, 101)]).unwrap();
+    let offset = command_offset(&trimmed, LC::ENCRYPTION_INFO_64);
+    let info: encryption_info_command = read_struct(&trimmed[offset..]);
+    assert_eq!(
+        (info.cryptoff, info.cryptsize),
+        (PAGE as u32, (92 * PAGE) as u32)
+    );
+}
+
+#[test]
 fn removes_ranges_without_fixups_or_signature() {
     let unsigned = ToyOptions {
         architecture: Architecture::X86_64,

@@ -559,6 +559,17 @@ impl MachoFile {
                         Ok(())
                     })?
                 }
+                CommandKind::EncryptionInfo => {
+                    // The range is in `__TEXT`, which stays where it is: only what follows the
+                    // payload moves.
+                    edit_command(command, |info: &mut macho::encryption_info_command| {
+                        let end = u64::from(info.cryptoff) + u64::from(info.cryptsize);
+                        match end <= shifter.start {
+                            true => Ok(()),
+                            false => Err(MachoError::OffsetOutOfRange),
+                        }
+                    })?
+                }
                 CommandKind::Segment | CommandKind::NoFileOffsets => {}
                 CommandKind::Unknown => return Err(MachoError::UnknownLoadCommand(cmd.cmd)),
             }
@@ -1030,6 +1041,45 @@ mod tests {
             assert_eq!(
                 write_payload(&template, TOY_PAYLOAD_SEGMENT_SIZE),
                 Err(MachoError::UnknownLoadCommand(UNKNOWN_COMMAND))
+            );
+        }
+    }
+
+    /// Make the toy's UUID command the `LC_ENCRYPTION_INFO_64` an iOS linker adds.
+    fn encrypt(template: &mut [u8], cryptoff: u32, cryptsize: u32) {
+        retype_uuid_command(template, macho::LC::ENCRYPTION_INFO_64);
+        let header_size = size_of::<macho::mach_header_64>();
+        let header = read_macho_header(template).unwrap();
+        let commands = &template[header_size..][..header.sizeofcmds as usize];
+        let mut iterator = macho::LoadCommandIterator::new(header.ncmds, commands);
+        let mut offset = None;
+        while let Some(command) = iterator.next() {
+            if command.cmd() == macho::LC::ENCRYPTION_INFO_64 {
+                offset = Some(header_size + command.offset);
+            }
+        }
+        let command = &mut template[offset.unwrap()..];
+        edit_command(command, |info: &mut macho::encryption_info_command| {
+            info.cryptoff = cryptoff;
+            info.cryptsize = cryptsize;
+            info.cryptid = 0;
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    #[test]
+    fn growing_payload_keeps_encryption_range_in_text() {
+        for architecture in ARCHITECTURES {
+            let mut template = toy_macho(architecture);
+            encrypt(&mut template, 0x4000, 0x4000);
+            assert_eq!(write_payload(&template, TOY_PAYLOAD_SEGMENT_SIZE), Ok(()));
+            let mut template = toy_macho(architecture);
+            let past_text = u32::try_from(template.len()).unwrap();
+            encrypt(&mut template, 0x4000, past_text);
+            assert_eq!(
+                write_payload(&template, TOY_PAYLOAD_SEGMENT_SIZE),
+                Err(MachoError::OffsetOutOfRange)
             );
         }
     }

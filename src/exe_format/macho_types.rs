@@ -63,6 +63,8 @@ pub mod LC {
     pub(crate) const SOURCE_VERSION: u32 = 0x2a;
     pub(crate) const BUILD_VERSION: u32 = 0x32;
     pub(crate) const ATOM_INFO: u32 = 0x36;
+    pub(crate) const ENCRYPTION_INFO: u32 = 0x21;
+    pub(crate) const ENCRYPTION_INFO_64: u32 = 0x2C;
     pub(crate) const LOAD_WEAK_DYLIB: u32 = 0x18 | LC_REQ_DYLD;
     pub(crate) const RPATH: u32 = 0x1c | LC_REQ_DYLD;
     pub(crate) const MAIN: u32 = 0x28 | LC_REQ_DYLD;
@@ -74,6 +76,8 @@ pub(crate) enum CommandKind {
     DynamicSymbolTable,
     LinkeditData,
     DyldInfo,
+    /// A file range in `__TEXT` (iOS's `LC_ENCRYPTION_INFO_64`: the linker adds it, `cryptid` 0).
+    EncryptionInfo,
     NoFileOffsets,
     Unknown,
 }
@@ -93,6 +97,7 @@ pub(crate) fn command_kind(cmd: u32) -> CommandKind {
         | LC::DYLD_CHAINED_FIXUPS
         | LC::ATOM_INFO => CommandKind::LinkeditData,
         LC::DYLD_INFO | LC::DYLD_INFO_ONLY => CommandKind::DyldInfo,
+        LC::ENCRYPTION_INFO | LC::ENCRYPTION_INFO_64 => CommandKind::EncryptionInfo,
         LC::UUID
         | LC::LOAD_DYLINKER
         | LC::LOAD_DYLIB
@@ -148,6 +153,17 @@ pub(crate) struct linkedit_data_command {
     pub cmdsize: u32,
     pub dataoff: u32,
     pub datasize: u32,
+}
+
+/// The fields `encryption_info_command` and `encryption_info_command_64` share.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub(crate) struct encryption_info_command {
+    pub cmd: u32,
+    pub cmdsize: u32,
+    pub cryptoff: u32,
+    pub cryptsize: u32,
+    pub cryptid: u32,
 }
 
 #[repr(C)]
@@ -287,6 +303,7 @@ pub struct SuperBlob {
 bun_core::impl_pod!(
     section_64,
     linkedit_data_command,
+    encryption_info_command,
     symtab_command,
     dysymtab_command,
     dyld_info_command,

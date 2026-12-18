@@ -15,8 +15,8 @@ use crate::macho_types::{
     N_SECT, N_STAB, N_TYPE, PROT, S_4BYTE_LITERALS, S_8BYTE_LITERALS, S_16BYTE_LITERALS,
     S_ATTR_SOME_INSTRUCTIONS, S_CSTRING_LITERALS, S_GB_ZEROFILL, S_REGULAR,
     S_THREAD_LOCAL_ZEROFILL, S_ZEROFILL, SECTION_TYPE, SG_READ_ONLY, command_kind,
-    dysymtab_command, linkedit_data_command, mach_header_64, nlist_64, section_64,
-    segment_command_64, symtab_command,
+    dysymtab_command, encryption_info_command, linkedit_data_command, mach_header_64, nlist_64,
+    section_64, segment_command_64, symtab_command,
 };
 use crate::{align_up, read_struct, write_struct};
 
@@ -806,6 +806,20 @@ fn remap_command(
                 data.datasize = to_u32(signature_size as u64)?;
             }
             write_struct(command, &data);
+        }
+        CommandKind::EncryptionInfo => {
+            // Cuts inside `__TEXT` shorten the range; its start is in the first page, which stays.
+            let mut info: encryption_info_command = read_command(command)?;
+            let start = map
+                .removed
+                .moved(u64::from(info.cryptoff))
+                .ok_or(ImageError::MalformedHeaders)?;
+            let end = map
+                .removed
+                .moved_floor(u64::from(info.cryptoff) + u64::from(info.cryptsize));
+            info.cryptoff = to_u32(start)?;
+            info.cryptsize = to_u32(end - start)?;
+            write_struct(command, &info);
         }
         CommandKind::Segment | CommandKind::NoFileOffsets => {}
         CommandKind::DyldInfo => return Err(ImageError::UnsupportedFixups),
