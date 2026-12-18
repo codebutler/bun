@@ -69,7 +69,7 @@ static uint8_t x86_cpu_features()
 
 #if OS(WINDOWS)
 #include <windows.h>
-#elif OS(MACOS)
+#elif OS(DARWIN)
 #include <sys/sysctl.h>
 #elif OS(LINUX)
 #include <sys/auxv.h>
@@ -93,7 +93,7 @@ static uint8_t aarch64_cpu_features()
         features |= 1 << static_cast<uint8_t>(AArch64CPUFeature::atomics);
     if (IsProcessorFeaturePresent(PF_ARM_SVE_INSTRUCTIONS_AVAILABLE))
         features |= 1 << static_cast<uint8_t>(AArch64CPUFeature::sve);
-#elif OS(MACOS)
+#elif OS(DARWIN)
     int value = 0;
     size_t size = sizeof(value);
     if (sysctlbyname("hw.optional.arm.AdvSIMD", &value, &size, NULL, 0) == 0 && value == 1)

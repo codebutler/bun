@@ -31,7 +31,8 @@
 
 #include "root.h"
 
-#if OS(DARWIN)
+// iOS: an app spawns no processes, and the SDK has no libproc.h.
+#if OS(DARWIN) && !OS(IOS_FAMILY)
 
 #include <libproc.h>
 #include <signal.h>
@@ -268,7 +269,7 @@ extern "C" void Bun__noOrphans_onFork() { Bun::NoOrphansTracker::get().scan(); }
 extern "C" void Bun__noOrphans_onExit(pid_t pid) { Bun::NoOrphansTracker::get().onExit(pid); }
 extern "C" void Bun__noOrphans_killTracked() { Bun::NoOrphansTracker::get().killTracked(); }
 
-#else // !OS(DARWIN)
+#else // !OS(DARWIN) || OS(IOS_FAMILY)
 
 extern "C" void Bun__noOrphans_begin(int, int) {}
 extern "C" void Bun__noOrphans_releaseKq() {}
