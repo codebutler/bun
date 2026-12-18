@@ -29,12 +29,12 @@ macro_rules! tcc_externs {
         mod raw {
             use super::*;
 
-            #[cfg(not(any(target_os = "android", target_os = "freebsd")))]
+            #[cfg(not(any(target_os = "android", target_os = "freebsd", target_os = "ios")))]
             unsafe extern "C" {
                 $($(#[$attr])* pub(super) fn $name($($arg: $ty),*) $(-> $ret)?;)*
             }
             $(
-                #[cfg(any(target_os = "android", target_os = "freebsd"))]
+                #[cfg(any(target_os = "android", target_os = "freebsd", target_os = "ios"))]
                 #[allow(unused_variables, clippy::missing_safety_doc)]
                 pub(super) unsafe extern "C" fn $name($($arg: $ty),*) $(-> $ret)? {
                     unreachable!(concat!(

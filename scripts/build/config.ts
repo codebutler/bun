@@ -1201,7 +1201,9 @@ export function resolveConfig(partial: PartialConfig, toolchain: Toolchain): Con
 
   // TinyCC: off on Android (no upstream bionic support; FFI cc() falls back
   // to dlopen-only) and FreeBSD (oven-sh/tinycc has no FreeBSD target).
-  const tinycc = partial.tinycc ?? !(abi === "android" || freebsd);
+  // And on iOS: an app may not make memory executable, which is all TinyCC's output is for.
+  const iosTarget_ = darwin && partial.applePlatform !== undefined && partial.applePlatform !== "macos";
+  const tinycc = partial.tinycc ?? !(abi === "android" || freebsd || iosTarget_);
 
   const valgrind = partial.valgrind ?? false;
   const hardened = partial.hardened ?? false;

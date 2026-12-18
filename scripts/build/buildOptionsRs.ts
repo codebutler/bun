@@ -68,6 +68,7 @@ export function generateBuildOptionsRs(n: Graph, cfg: CodegenFields): string {
     "pub const ENABLE_TINYCC: bool = !cfg!(any(",
     `    target_os = "android",`,
     `    target_os = "freebsd",`,
+    `    target_os = "ios",`,
     "));",
     "",
   ];
