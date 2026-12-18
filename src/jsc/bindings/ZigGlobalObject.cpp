@@ -375,8 +375,9 @@ extern "C" void JSCInitialize(const char* envp[], size_t envc, void (*onCrash)(F
             JSC::Options::useConcurrentJIT() = true;
 #if OS(IOS_FAMILY)
             // iOS gives an app no memory that is both writable and executable. Compiled code and the
-            // interpreters run; nothing is compiled at run time. Where the environment is read, BUN_JSC_useJIT=1
-            // turns it back on (the Simulator allows it).
+            // interpreters run; nothing is compiled at run time. BUN_JSC_useJIT=1 asks for the JIT where the
+            // environment is read, but this build has no way to make JIT memory writable on iOS: on the
+            // Simulator it stops with SIGBUS.
             JSC::Options::useJIT() = false;
 #endif
             // JSC::Options::useSigillCrashAnalyzer() = true;

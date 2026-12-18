@@ -941,8 +941,11 @@ function resolveBase(partial: PartialConfig, host: Host, os: OS, arch: Arch, js:
   const crossWindowsSuffix = windows && host.os !== "windows" ? `-windows-${arch}` : "";
   // mode=codegen gets a directory of its own: it does not wait for a build of build/debug, or make it run again.
   const codegenSuffix = partial.mode === "codegen" ? "-codegen" : "";
+  // An iOS build is a cross build of the same profile: a directory of its own, like a cross-Windows one.
+  const appleSuffix =
+    darwin && partial.applePlatform !== undefined && partial.applePlatform !== "macos" ? `-${partial.applePlatform}` : "";
   const defaultBuildDirName =
-    computeBuildDirName({ debug, release, asan, assertions }) + crossWindowsSuffix + codegenSuffix;
+    computeBuildDirName({ debug, release, asan, assertions }) + crossWindowsSuffix + appleSuffix + codegenSuffix;
   const buildDir =
     partial.buildDir !== undefined
       ? isAbsolute(partial.buildDir)
