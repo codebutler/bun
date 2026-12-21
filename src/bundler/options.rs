@@ -2128,7 +2128,11 @@ fn path_template_print<W: bun_io::Write>(
     let mut remain: &[u8] = data;
     while let Some(j) = strings::index_of_char(remain, b'[') {
         let j = j as usize;
-        PathTemplate::write_replacing_slashes_on_windows(writer, &remain[0..j])?;
+        // The literal text before this placeholder is written once the
+        // placeholder is known: an empty `[ext]` takes the `.` before it along,
+        // so a file with no extension keeps its own name (`LICENSE`, not
+        // `LICENSE.`).
+        let mut literal = &remain[0..j];
         remain = &remain[j + 1..];
 
         let mut count: isize = 1;
@@ -2149,6 +2153,7 @@ fn path_template_print<W: bun_io::Write>(
 
         if count != 0 {
             // No matching `]`: emit `[` and fall through to write `remain` literally.
+            PathTemplate::write_replacing_slashes_on_windows(writer, literal)?;
             writer.write_all(b"[")?;
             break;
         }
@@ -2157,12 +2162,20 @@ fn path_template_print<W: bun_io::Write>(
 
         let Some((field, hash_len)) = placeholder_field(placeholder) else {
             // Unknown placeholder: keep `[placeholder]` verbatim in the output.
+            PathTemplate::write_replacing_slashes_on_windows(writer, literal)?;
             writer.write_all(b"[")?;
             PathTemplate::write_replacing_slashes_on_windows(writer, placeholder)?;
             writer.write_all(b"]")?;
             remain = &remain[end_len + 1..];
             continue;
         };
+
+        if matches!(field, PlaceholderField::Ext) && ext.is_empty() {
+            if let Some(without_dot) = literal.strip_suffix(b".") {
+                literal = without_dot;
+            }
+        }
+        PathTemplate::write_replacing_slashes_on_windows(writer, literal)?;
 
         match field {
             PlaceholderField::Dir => {
@@ -2275,6 +2288,14 @@ fn path_template_print_tolerates_malformed_brackets() {
     assert_eq!(run(b""), b"");
     // No change to well-formed templates.
     assert_eq!(run(b"[dir]/[name].[ext]"), b"D/N.E");
+
+    // A file with no extension: the `.` before an empty `[ext]` goes with it.
+    let mut out = Vec::new();
+    path_template_print(&mut out, b"[dir]/[name].[ext]", b"D", b"LICENSE", b"", None, b"", false).unwrap();
+    assert_eq!(out, b"D/LICENSE");
+    let mut out = Vec::new();
+    path_template_print(&mut out, b"./[name]-[hash].[ext]", b"", b"N", b"", None, b"", false).unwrap();
+    assert_eq!(out, b"./N-");
 
     // The up-front validator agrees with the printer on what is unterminated.
     assert_eq!(
