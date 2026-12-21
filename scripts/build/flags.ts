@@ -11,6 +11,7 @@
  * that apply uniformly to bun's own C/C++ sources.
  */
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { bunExeName, linksWithLld, type Config } from "./config.ts";
 import { overridesDarwinAllocator, replacedOperatorNewSymbols } from "./darwin-allocator.ts";
@@ -702,9 +703,10 @@ export const globalFlags: Flag[] = [
       `-ffile-prefix-map=${c.cwd}=.`,
       `-ffile-prefix-map=${c.vendorDir}=vendor`,
       `-ffile-prefix-map=${c.cacheDir}=cache`,
+      `-ffile-prefix-map=${c.buildDir}=build`,
     ],
-    when: c => c.unix && c.ci,
-    desc: "Remap source paths in debug info (reproducible builds)",
+    when: c => c.unix && c.remapPaths,
+    desc: "Remap source paths in debug info, __FILE__ and assertions (reproducible builds, no build-machine paths)",
   },
 ];
 
@@ -1226,9 +1228,14 @@ export const linkerFlags: Flag[] = [
 
   // ─── macOS ───
   {
-    flag: ["-Wl,-no_compact_unwind", `-Wl,-stack_size,${DARWIN_STACK_SIZE}`, "-fno-keep-static-consts"],
+    flag: [`-Wl,-stack_size,${DARWIN_STACK_SIZE}`, "-fno-keep-static-consts"],
     when: c => c.darwin,
-    desc: "18MB stack, skip compact unwind",
+    desc: "18MB stack",
+  },
+  {
+    flag: "-Wl,-no_compact_unwind",
+    when: c => c.darwin && !c.keepUnwind,
+    desc: "Skip compact unwind (keepUnwind keeps it for linked libraries that throw)",
   },
   {
     // Force the linker to reserve + emit LC_CODE_SIGNATURE on arm64 cross
@@ -1648,6 +1655,16 @@ export const linkerFlags: Flag[] = [
     desc: "Exported symbol list",
   },
   {
+    // `-u` makes each one a root, so the archive member that defines it is
+    // loaded; the list then keeps it from being dead-stripped or hidden.
+    flag: c => [
+      `-Wl,-exported_symbols_list,${c.exportsFile!}`,
+      ...extraExports(c).map(name => `-Wl,-u,${name}`),
+    ],
+    when: c => c.darwin && c.exportsFile !== undefined,
+    desc: "The embedder's exported symbols (exportsFile)",
+  },
+  {
     flag: replacedOperatorNewSymbols.map(name => `-Wl,-exported_symbol,_${name}`),
     when: c => overridesDarwinAllocator(c),
     desc: "Export operator new/delete so dyld binds libc++.1.dylib to them too",
@@ -1890,7 +1907,28 @@ export function linkDepends(cfg: Config): string[] {
       ? [join(cfg.cwd, "src/symbols.txt")]
       : [exportListPath(cfg), ...versionScriptPaths(cfg)];
   if (usesOrderFile(cfg)) depends.push(orderFilePath(cfg));
+  depends.push(...cfg.linkInputs);
+  if (cfg.linkFlagsFile !== undefined) depends.push(cfg.linkFlagsFile);
+  if (cfg.exportsFile !== undefined) depends.push(cfg.exportsFile);
   return depends;
+}
+
+/**
+ * The embedder's link inputs and their response file, placed after bun's own
+ * libraries and the system libraries (`-licucore` first, so a linked library's
+ * ICU calls bind to the system ICU bun already loads, not to a second copy).
+ */
+export function extraLinkArgs(cfg: Config): string[] {
+  return [...cfg.linkInputs, ...(cfg.linkFlagsFile !== undefined ? [`@${cfg.linkFlagsFile}`] : [])];
+}
+
+/** The symbols `exportsFile` lists: one per line, blank lines and `#` comments skipped. */
+export function extraExports(cfg: Pick<Config, "exportsFile">): string[] {
+  if (cfg.exportsFile === undefined) return [];
+  return readFileSync(cfg.exportsFile, "utf8")
+    .split("\n")
+    .map(line => line.trim())
+    .filter(line => line !== "" && !line.startsWith("#"));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1922,7 +1960,7 @@ export const stripFlags: Flag[] = [
       "--remove-section=__TEXT,__unwind_info",
       "--remove-section=__TEXT,__gcc_except_tab",
     ],
-    when: c => c.darwin,
+    when: c => c.darwin && !c.keepUnwind,
     desc: "Remove unwind/exception sections (we compile with -fno-exceptions; these come from lolhtml etc., built with panic=abort)",
   },
   {

@@ -23,7 +23,13 @@ import {
   replacedLibcAllocationSymbols,
   replacedOperatorNewSymbols,
 } from "./darwin-allocator.ts";
-import { definesLibcFunctions, libcFunctionsScriptPath, rustLtoInLink, versionScriptPath } from "./flags.ts";
+import {
+  definesLibcFunctions,
+  extraExports,
+  libcFunctionsScriptPath,
+  rustLtoInLink,
+  versionScriptPath,
+} from "./flags.ts";
 
 export type BinaryFormat = "elf" | "macho" | "pe";
 
@@ -592,7 +598,10 @@ export function binaryExpectations(cfg: Config): BinaryExpectations {
         format,
         exports: {
           symbolList: src("symbols.txt"),
-          exact: overridesDarwinAllocator(cfg) ? replacedOperatorNewSymbols.map(name => `_${name}`) : [],
+          exact: [
+            ...(overridesDarwinAllocator(cfg) ? replacedOperatorNewSymbols.map(name => `_${name}`) : []),
+            ...extraExports(cfg),
+          ],
           patterns: [],
         },
         neededLibs: {
@@ -603,7 +612,12 @@ export function binaryExpectations(cfg: Config): BinaryExpectations {
             "/usr/lib/libresolv.9.dylib",
           ],
           exact: true,
-          allowed: sanitizerLibs,
+          // An embedder's linked libraries may use further system libraries
+          // and frameworks, never one a machine might lack.
+          allowed: [
+            ...sanitizerLibs,
+            ...(cfg.linkInputs.length > 0 ? ["/usr/lib/*", "/System/Library/Frameworks/*"] : []),
+          ],
         },
         ...(cfg.osxDeploymentTarget !== undefined && { minOSVersion: cfg.osxDeploymentTarget }),
         forbiddenImports: forbiddenImports(cfg),

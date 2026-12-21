@@ -30,6 +30,7 @@ import {
   computeTargetLinkFlags,
   exportListPath,
   extraFlagsFor,
+  extraLinkArgs,
   linkDepends,
   linkerMapOutputs,
   usesIcuOfLinuxSystem,
@@ -383,7 +384,7 @@ export function emitBun(n: Graph, cfg: Config, sources: Sources): BunOutput {
   const shimInputs = emitShims(n, cfg);
   const depLink = lazyDepObjects(cfg, depObjects);
   const linkObjects = [...cxxObjects, ...cObjects, ...depLink.eager, ...rust.rlibs, ...windowsRes];
-  const ldflags = [...flags.ldflags, ...systemLibs(cfg)];
+  const ldflags = [...flags.ldflags, ...systemLibs(cfg), ...extraLinkArgs(cfg)];
   const exe = link(n, cfg, exeName, linkObjects, {
     libs: depLibs,
     lazyObjects: depLink.lazy,
