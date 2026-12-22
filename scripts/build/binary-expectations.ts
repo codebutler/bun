@@ -331,6 +331,9 @@ function forbiddenImports(cfg: Config): string[] {
     forbidden.push("_CxxThrowException", "__CxxFrameHandler*");
     return forbidden;
   }
+  // An embedder's linked libraries that throw and catch C++ exceptions keep
+  // their unwind data (--keep-unwind), so the throw path is theirs to use.
+  if (cfg.linkInputs.length > 0 && cfg.keepUnwind) return forbidden;
   // The Itanium C++ throw path: nowhere (bun is -fno-exceptions).
   forbidden.push(
     "__cxa_throw",
@@ -516,7 +519,10 @@ export function binaryExpectations(cfg: Config): BinaryExpectations {
     ...localWebKitLibs,
     ...(cfg.abi === "android" ? ["liblog.so"] : []),
   ];
-  const staticInitializers = cfg.asan ? undefined : runtimeInitializers(cfg);
+  // bun's no-initializer policy is bun's: an embedder's linked libraries
+  // bring initializers of their own, which this build cannot vouch for.
+  const staticInitializers =
+    cfg.asan || cfg.linkInputs.length > 0 ? undefined : runtimeInitializers(cfg);
   const forbiddenSymbols = testOnlySymbols(cfg)?.concat(inlinedSymbols(cfg));
 
   switch (format) {
