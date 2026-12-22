@@ -503,10 +503,12 @@ export function cargoBuildInvocation(cfg: Config): CargoInvocation {
   // panic locations and the DWARF compilation-dir from every workspace
   // crate and vendored Rust dep (lol-html) embed the absolute checkout
   // path into the release binary (`strings bun | grep $PWD` shows them).
-  // Gated on `cfg.ci` to match the flags.ts entry.
-  if (cfg.ci) {
+  // Gated on `cfg.remapPaths` to match the flags.ts entry. The build
+  // directory holds generated sources (codegen/*.rs).
+  if (cfg.remapPaths) {
     rustflags.push(`--remap-path-prefix=${cfg.cwd}=.`);
     rustflags.push(`--remap-path-prefix=${cfg.vendorDir}=vendor`);
+    rustflags.push(`--remap-path-prefix=${cfg.buildDir}=build`);
   }
   // IR PGO, Rust half — mirrors the C++ `-fprofile-generate`/`-fprofile-use`
   // (flags.ts) so the Rust ~half of bun's `.text` participates too (a port-era

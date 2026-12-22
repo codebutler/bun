@@ -249,6 +249,28 @@ describe("bundler", () => {
       },
     ],
   });
+  itBundled("naming/AssetNamingNoExtension", {
+    files: {
+      "/src/lib/first/file.js": /* js */ `
+        import file from "../second/LICENSE" with { type: "file" };
+        console.log(file);
+      `,
+      "/src/lib/second/LICENSE": `
+        this is a file
+      `,
+    },
+    root: "/src",
+    entryNaming: "hello.[ext]",
+    assetNaming: "[dir]/[name].[ext]",
+    entryPointsRaw: ["./src/lib/first/file.js"],
+    onAfterBundle(api) {
+      api.assertFileExists("/out/lib/second/LICENSE");
+    },
+    run: {
+      file: "/out/hello.js",
+      stdout: "./lib/second/LICENSE",
+    },
+  });
   itBundled("naming/EntryNamingTarget", {
     files: {
       "/src/entry.js": /* js */ `

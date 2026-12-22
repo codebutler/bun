@@ -293,6 +293,34 @@ export interface Config {
   rustLto: boolean;
   debugInfo: DebugInfo;
   linkerMap: boolean;
+  /**
+   * Rewrite absolute source, vendor, cache and build-directory paths in what
+   * the compilers embed (`__FILE__`, assertion messages, DWARF, Rust panic
+   * locations) to relative ones, so the binary carries no path of the machine
+   * that built it. On in CI; `--remap-paths` turns it on for a local build.
+   */
+  remapPaths: boolean;
+  /**
+   * Static archives or objects linked into the executable after bun's own
+   * libraries (`--link-inputs=a.a,b.o`; `~` and paths relative to the repo
+   * root are expanded), for an embedder whose native code `bun:ffi` reaches
+   * with `dlopen(process.execPath)`. A change to one relinks.
+   */
+  linkInputs: string[];
+  /** A response file of further linker arguments for those inputs (frameworks, system libraries), passed as `@file`. */
+  linkFlagsFile: string | undefined;
+  /**
+   * Symbols to export besides `src/symbols.txt`, one per line: the entry
+   * points of {@link linkInputs}. Each is also made undefined at the link
+   * (`-u`), so the archive member that defines it is loaded.
+   */
+  exportsFile: string | undefined;
+  /**
+   * Keep compact unwind and the unwind/exception sections that the macOS
+   * link and strip otherwise drop. Needed when a linked library throws and
+   * catches a C++ exception inside itself.
+   */
+  keepUnwind: boolean;
 
   // ─── Environment ───
   ci: boolean;
@@ -517,6 +545,12 @@ export interface PartialConfig {
   rustLto?: boolean;
   debugInfo?: DebugInfo;
   linkerMap?: boolean;
+  remapPaths?: boolean;
+  /** Comma-separated. See `Config.linkInputs`. */
+  linkInputs?: string;
+  linkFlagsFile?: string;
+  exportsFile?: string;
+  keepUnwind?: boolean;
   ci?: boolean;
   buildkite?: boolean;
   webkit?: WebKitMode;
@@ -1620,6 +1654,14 @@ export function resolveConfig(partial: PartialConfig, toolchain: Toolchain): Con
     rustLto,
     debugInfo,
     linkerMap: partial.linkerMap ?? true,
+    remapPaths: partial.remapPaths ?? ci,
+    linkInputs: (partial.linkInputs ?? "")
+      .split(",")
+      .filter(path => path !== "")
+      .map(path => expandLocalPath(path, cwd)),
+    linkFlagsFile: partial.linkFlagsFile === undefined ? undefined : expandLocalPath(partial.linkFlagsFile, cwd),
+    exportsFile: partial.exportsFile === undefined ? undefined : expandLocalPath(partial.exportsFile, cwd),
+    keepUnwind: partial.keepUnwind ?? false,
     fuzzilliCompilerOnly: partial.fuzzilliCompilerOnly ?? false,
     ci,
     buildkite,
@@ -1991,6 +2033,10 @@ export function formatConfig(cfg: Config, exe: string): string {
   if (!cfg.rustLto) features.push("rust-lto:off");
   if (cfg.debugInfo !== defaultDebugInfo(cfg)) features.push(`debug-info:${cfg.debugInfo}`);
   if (!cfg.linkerMap) features.push("linker-map:off");
+  if (cfg.remapPaths !== cfg.ci) features.push(cfg.remapPaths ? "remap-paths" : "remap-paths:off");
+  if (cfg.linkInputs.length > 0) features.push(`link-inputs:${cfg.linkInputs.length}`);
+  if (cfg.exportsFile !== undefined) features.push("exports-file");
+  if (cfg.keepUnwind) features.push("keep-unwind");
   if (cfg.valgrind) features.push("valgrind");
   if (cfg.fuzzilli) features.push(cfg.fuzzilliCompilerOnly ? "fuzzilli:compiler-only" : "fuzzilli");
   if (cfg.hardenedMalloc) features.push("hardened-malloc");
